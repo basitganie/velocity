@@ -1,0 +1,64 @@
+/* ============================================================
+   03_operators.vel — All Operators
+   Run: ./vel examples/03_operators.vel -o /tmp/ops && /tmp/ops
+   ============================================================
+
+   Arithmetic : + - * / %
+   Comparison : == != < <= > >=
+   Logical    : wa (&&)   ya (||)   na (!)
+   Bitwise    : & | ^ ~ << >>
+   Compound   : += -= *= /= %=
+   Coalesce   : ?? (on Optional types)
+   ============================================================ */
+
+anaw io;
+
+kar main() -> adad {
+    /* ---- arithmetic ---- */
+    ath a = 17;
+    ath b = 5;
+    io.chhaap("%d + %d = %d\n", a, b, a + b);
+    io.chhaap("%d - %d = %d\n", a, b, a - b);
+    io.chhaap("%d * %d = %d\n", a, b, a * b);
+    io.chhaap("%d / %d = %d\n", a, b, a / b);
+    io.chhaap("%d %% %d = %d\n", a, b, a % b);
+
+    /* ---- float arithmetic ---- */
+    ath fa = 7.5;
+    ath fb = 2.0;
+    io.chhaap("%f / %f = %f\n", fa, fb, fa / fb);
+
+    /* ---- comparison ---- */
+    io.chhaap("5 == 5 : %d\n", 5 == 5);
+    io.chhaap("5 != 3 : %d\n", 5 != 3);
+    io.chhaap("3 <  7 : %d\n", 3 < 7);
+    io.chhaap("7 >= 7 : %d\n", 7 >= 7);
+
+    /* ---- logical ---- */
+    ath t = poz;
+    ath f = apuz;
+    io.chhaap("poz wa poz = %d\n", t wa t);
+    io.chhaap("poz ya apuz = %d\n", t ya f);
+    io.chhaap("na poz     = %d\n", na t);
+    io.chhaap("na apuz    = %d\n", na f);
+
+    /* ---- bitwise ---- */
+    ath x = 0b1100;
+    ath y = 0b1010;
+    io.chhaap("0b1100 & 0b1010 = %d\n", x & y);
+    io.chhaap("0b1100 | 0b1010 = %d\n", x | y);
+    io.chhaap("0b1100 ^ 0b1010 = %d\n", x ^ y);
+    io.chhaap("~0b1100         = %d\n", ~x);
+    io.chhaap("1 << 4          = %d\n", 1 << 4);
+    io.chhaap("64 >> 2         = %d\n", 64 >> 2);
+
+    /* ---- compound assignment ---- */
+    ath mut n = 10;
+    n += 5;   io.chhaap("after +=5  : %d\n", n);
+    n -= 3;   io.chhaap("after -=3  : %d\n", n);
+    n *= 2;   io.chhaap("after *=2  : %d\n", n);
+    n /= 4;   io.chhaap("after /=4  : %d\n", n);
+    n %= 3;   io.chhaap("after %%=3  : %d\n", n);
+
+    chu 0;
+}

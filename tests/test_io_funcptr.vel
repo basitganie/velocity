@@ -1,0 +1,27 @@
+/* Test: io.chhaap / io.print / io.debug with TYPE_FUNCPTR auto-format */
+anaw io;
+
+kar double(x: adad) -> adad { chu x << 1; }
+kar square(x: adad) -> adad { chu x * x; }
+
+kar main() -> adad {
+    ath fn: kar(adad)->adad = &double;
+
+    /* io.chhaap(fn) should print hex address (non-zero) */
+    ath addr: adad = fn;
+    agar addr != 0 {
+        io.chhaap("funcptr addr nonzero: %d\n", addr);
+    }
+
+    /* io.print / io.println auto-format with funcptr */
+    ath fn2: kar(adad)->adad = &square;
+    ath addr2: adad = fn2;
+    agar addr2 != 0 {
+        io.chhaap("funcptr2 nonzero: %d\n", addr2);
+    }
+
+    /* io.debug shows "kar: 0x..." */
+    io.debug(fn);
+    io.chhaap("%d, %d\n", fn(25), fn2(25));
+    chu 0;
+}

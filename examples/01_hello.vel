@@ -1,0 +1,13 @@
+/* ============================================================
+   01_hello.vel — Hello World
+   Run: ./vel examples/01_hello.vel -o /tmp/hello && /tmp/hello
+   ============================================================ */
+
+anaw io;
+
+kar main() -> adad {
+    io.chhaap("Salam Duniya!\n");
+    io.chhaap("Hello, Velocity v0.3.0!\n");
+    io.println("println also adds a newline");
+    chu 0;
+}

@@ -1,0 +1,21 @@
+anaw io;
+anaw math;
+
+kar main() -> adad {
+    ath xs: [ashari] = [1.0, 2.0, 3.0, 4.0, 5.0];
+    ath ys: [ashari] = [2.0, 4.0, 6.0, 8.0, 10.0];
+
+    /* fsum: accurate sum of float array */
+    ath s: ashari = math.fsum(xs);
+    io.print(s);                   /* 15.0 */
+
+    /* prod: product of float array */
+    ath p: ashari = math.prod(xs);
+    io.print(p);                   /* 120.0 */
+
+    /* sumprod: dot product */
+    ath sp: ashari = math.sumprod(xs, ys);
+    io.print(sp);                  /* 110.0 */
+
+    chu 0;
+}

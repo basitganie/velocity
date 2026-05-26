@@ -1,0 +1,37 @@
+anaw io;
+anaw system;
+
+kar main() -> adad {
+    # getcwd — should return non-empty path
+    ath cwd: lafz = system.getcwd();
+    io.chhaap("getcwd: %s\n", cwd);
+
+    # mkdir
+    ath mk: adad = system.mkdir("/tmp/vel_test_dir");
+    io.chhaap("mkdir: %d\n", mk);
+
+    # exists after mkdir
+    ath ex: bool = system.exists("/tmp/vel_test_dir");
+    io.chhaap("exists: %b\n", ex);
+
+    # exists of something that doesn't exist
+    ath ex2: bool = system.exists("/tmp/__vel_no_such_thing_xyz");
+    io.chhaap("exists_missing: %b\n", ex2);
+
+    # chdir to /tmp
+    ath cd: adad = system.chdir("/tmp");
+    io.chhaap("chdir: %d\n", cd);
+    io.print(system.cmd("ls"));
+    ath cwd2: lafz = system.getcwd();
+    io.chhaap("new cwd: %s\n", cwd2);
+
+    # rm the dir
+    ath rm: adad = system.rm("/tmp/vel_test_dir");
+    io.chhaap("rm: %d\n", rm);
+
+    ath ex3: bool = system.exists("/tmp/vel_test_dir");
+    io.chhaap("exists_after_rm: %b\n", ex3);
+
+    io.chhaap("khtm\n");
+    chu 0;
+}

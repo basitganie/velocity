@@ -1,0 +1,7 @@
+anaw io;
+
+kar main() -> adad {
+    ath arr: [adad] = [1, 2, 3, 4, 5];
+    io.printArr(arr);
+    chu 0;
+}

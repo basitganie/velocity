@@ -1,0 +1,53 @@
+/* test_system_wrappers.vel — vel-layer wrappers for syscalls
+   Expected output (all on separate lines):
+     1     <- ok("true") = 1
+     0     <- ok("false") = 0
+     1     <- getenv_safe HOME non-empty
+     1     <- pid > 0
+     1     <- ppid > 0
+     1     <- uname non-empty (length > 0)
+     1     <- time_ms > 0
+     1     <- sleep 0 ms no crash
+*/
+
+anaw io;
+anaw system;
+
+kar main() -> adad {
+    /* ok() */
+    io.print(system.ok("true"));
+    io.print(system.ok("false"));
+
+    /* getenv_safe */
+    ath home = system.getenv_safe("HOME");
+    agar home == 0 {
+        io.print(0);
+    } nate {
+        io.print(1);
+    }
+
+    /* pid / getpid — must be positive */
+    ath p: adad = system.getpid();
+    io.print(p > 0);
+
+    ath pp: adad = system.getppid();
+    io.print(pp > 0);
+
+    /* uname — must be non-null, first char > 0 */
+    ath un: lafz = system.uname();
+    agar un == 0 {
+        io.print(0);
+    } nate {
+        io.print(1);
+    }
+
+    /* time_ms — must be a large positive number (>0) */
+    ath t: adad = system.time_ms();
+    io.print(t > 0);
+
+    /* sleep 0 usecs — just confirm it doesn't crash */
+    system.usleep(10);
+    io.print(1);
+
+    chu 0;
+}

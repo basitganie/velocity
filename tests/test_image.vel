@@ -1,0 +1,29 @@
+anaw io;
+anaw lafz;
+
+saabit WIDTH = 200;
+saabit HEIGHT = 200;
+
+kar main() -> adad {
+    ath img_path: lafz = "tests/tmp_image.ppm";
+    ath fd = io.open(img_path, 1);
+    ath header: [harf] = "P6\n200 200\n255\n";
+    io.write(fd, header, 15);
+    bar i in 0..HEIGHT {
+        bar j in 0..WIDTH {
+            agar ((i/25 + j/25) % 2) == 0 {
+                io.fputc(fd, 255);
+                io.fputc(fd, 255);
+                io.fputc(fd, 255);
+            } nate {
+                io.fputc(fd, 0);
+                io.fputc(fd, 0);
+                io.fputc(fd, 0);
+            }
+        }
+    }
+
+    io.close(fd);
+    io.chhaap("Done.\n");
+    chu 0;
+}

@@ -1,0 +1,112 @@
+/* ============================================================
+   xml.vel -- Velocity XML Module v1.0
+   Wraps xml.asm. Assemble with:
+     Linux:   nasm -f elf64 xml.asm -o xml.o
+     Windows: nasm -f win64 xml.asm -o xml.obj
+     AArch64: nasm -f elf64 -D AARCH64_TARGET xml.asm -o xml.o
+
+   DOM API:
+     xml.parse(src)          -> adad   XmlNode ptr or 0 on error
+     xml.free(node)          -> adad   free entire tree
+     xml.tag(node)           -> lafz   element tag name
+     xml.text(node)          -> lafz   text content of node
+     xml.attr(node, name)    -> lafz   attribute value or ""
+     xml.child(node, i)      -> adad   i-th child node or 0
+     xml.child_count(node)   -> adad   number of children
+     xml.find(node, tag)     -> adad   first direct child by tag or 0
+     xml.find_all(node, tag) -> adad   ptr to [adad] array of matches
+     xml.attr_count(node)    -> adad   number of attributes
+     xml.attr_name(node, i)  -> lafz   i-th attribute name
+     xml.attr_val(node, i)   -> lafz   i-th attribute value
+     xml.is_element(node)    -> adad   1 if element node
+     xml.is_text(node)       -> adad   1 if text node
+     xml.stringify(node)     -> lafz   serialize node back to XML
+
+   SAX API:
+     xml.sax_parse(src, handler, userdata) -> adad   0 on ok
+
+     handler is a raw adad ptr to 3 consecutive function pointers:
+       [+0]  on_open(tag, attrs, userdata)  -> adad
+       [+8]  on_close(tag, userdata)        -> adad
+       [+16] on_text(text, userdata)        -> adad
+
+     attrs passed to on_open: raw ptr.
+     count at [attrs-8], name at [attrs+i*16], value at [attrs+i*16+8]
+
+   XmlNode layout (read-only, for reference):
+     [+0]  type:        adad  (1 = element, 2 = text)
+     [+8]  tag:         lafz
+     [+16] text:        lafz
+     [+24] attrs ptr:   adad
+     [+32] attr_count:  adad
+     [+40] children ptr: adad
+     [+48] child_count: adad
+     [+56] child_cap:   adad
+   ============================================================ */
+
+anaw xml;
+
+kar xml.parse(src: lafz) -> adad {
+    chu xml__parse(src);
+}
+
+kar xml.free(node: adad) -> adad {
+    chu xml__free(node);
+}
+
+kar xml.tag(node: adad) -> lafz {
+    chu xml__tag(node);
+}
+
+kar xml.text(node: adad) -> lafz {
+    chu xml__text(node);
+}
+
+kar xml.attr(node: adad, name: lafz) -> lafz {
+    chu xml__attr(node, name);
+}
+
+kar xml.child(node: adad, i: adad) -> adad {
+    chu xml__child(node, i);
+}
+
+kar xml.child_count(node: adad) -> adad {
+    chu xml__child_count(node);
+}
+
+kar xml.find(node: adad, tag: lafz) -> adad {
+    chu xml__find(node, tag);
+}
+
+kar xml.find_all(node: adad, tag: lafz) -> adad {
+    chu xml__find_all(node, tag);
+}
+
+kar xml.attr_count(node: adad) -> adad {
+    chu xml__attr_count(node);
+}
+
+kar xml.attr_name(node: adad, i: adad) -> lafz {
+    chu xml__attr_name(node, i);
+}
+
+kar xml.attr_val(node: adad, i: adad) -> lafz {
+    chu xml__attr_val(node, i);
+}
+
+kar xml.is_element(node: adad) -> adad {
+    chu xml__is_element(node);
+}
+
+kar xml.is_text(node: adad) -> adad {
+    chu xml__is_text(node);
+}
+
+kar xml.stringify(node: adad) -> lafz {
+    chu xml__stringify(node);
+}
+
+kar xml.sax_parse(src: lafz, handler: adad, userdata: adad) -> adad {
+    chu xml__sax_parse(src, handler, userdata);
+}
+

@@ -1,0 +1,59 @@
+anaw io;
+anaw system;
+anaw memory;
+
+kar main() -> adad {
+    /* T019: fd-based OS syscalls                                        */
+    /* Write a file via write_fd, read it back via read_fd, seek, close  */
+
+    /* open(path, O_WRONLY|O_CREAT|O_TRUNC=577, mode=0644=420) */
+    ath fd_w: adad = system.open("/tmp/vel_fd_test.txt", 577, 420);
+    io.print(fd_w);          /* should be >= 3 */
+
+    /* write "سلام\n" through fd */
+    ath msg: adad = memory.malloc(8);
+    memory.store8(msg + 0, 115);   /* s */
+    memory.store8(msg + 1, 97);    /* a */
+    memory.store8(msg + 2, 108);   /* l */
+    memory.store8(msg + 3, 97);    /* a */
+    memory.store8(msg + 4, 109);   /* m */
+    memory.store8(msg + 5, 10);    /* \n */
+    memory.store8(msg + 6, 0);
+    ath written: adad = system.write_fd(fd_w, msg, 6);
+    io.print(written);       /* 6 */
+    system.close(fd_w);
+
+    /* open for reading */
+    ath fd_r: adad = system.open("/tmp/vel_fd_test.txt", 0, 0);
+    ath buf: adad = memory.malloc(32);
+    ath nread: adad = system.read_fd(fd_r, buf, 31);
+    io.print(nread);         /* 6 */
+    memory.store8(buf + nread, 0);
+
+    /* seek back to start and re-read byte 0 */
+    system.seek(fd_r, 0, 0);
+    ath c0: adad = memory.load8(buf);
+    io.print(c0);            /* 115 = 's' */
+    system.close(fd_r);
+
+    /* stat_size */
+    ath sz: adad = system.stat_size("/tmp/vel_fd_test.txt");
+    io.print(sz);            /* 6 */
+
+    /* cleanup */
+    io.file_delete("/tmp/vel_fd_test.txt");
+
+    /* getpid / getppid are positive integers */
+    ath pid: adad  = system.getpid();
+    ath ppid: adad = system.getppid();
+    io.print(pid > 0);       /* 1 */
+    io.print(ppid > 0);      /* 1 */
+
+    /* sleep 0 ms (usleep) — just test it doesn't crash */
+    system.usleep(0);
+    io.print(1);             /* 1 */
+
+    memory.free(buf);
+    memory.free(msg);
+    chu 0;
+}

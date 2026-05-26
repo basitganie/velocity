@@ -1,0 +1,34 @@
+/*
+ * Minimal compile-safe codegen stub for the self-hosting bootstrap path.
+ *
+ * This preserves the public surface used by src/main.vel while the full
+ * self-hosted code generator is repaired incrementally.
+ */
+
+anaw parser;
+anaw io;
+anaw memory;
+
+bina CodeGen {
+    out_fd: adad,
+    target_windows: adad,
+    target_aarch64: adad,
+    input_file: adad
+}
+
+kar codegen_init(out_fd: adad, target_windows: adad, target_aarch64: adad,
+                 input_file: adad, mgr: adad) -> CodeGen {
+    _ = mgr;
+    ath cg: CodeGen = CodeGen {
+        out_fd: out_fd,
+        target_windows: target_windows,
+        target_aarch64: target_aarch64,
+        input_file: input_file
+    };
+    chu cg;
+}
+
+kar codegen_program(&cg: CodeGen, prog: adad) -> khali {
+    _ = prog;
+    _ = cg;
+}

@@ -1,0 +1,24 @@
+anaw io;
+anaw lafz;
+
+kar main() -> adad {
+    # from_harf: integer char code -> single-char string
+    ath h1: lafz = lafz.from_harf(65);
+    io.chhaap("from_harf(65): %s\n", h1);
+
+    ath h2: lafz = lafz.from_harf(97);
+    io.chhaap("from_harf(97): %s\n", h2);
+
+    # split: "ek,do,teen" by ',' (ASCII 44)
+    ath parts: [lafz] = lafz.split("akh,ze,tre", 44);
+    io.chhaap("part[0]: %s\n", parts[0]);
+    io.chhaap("part[1]: %s\n", parts[1]);
+    io.chhaap("part[2]: %s\n", parts[2]);
+    io.printArr(parts);
+    # join with "-"
+    ath joined: lafz = lafz.join(parts, "-");
+    io.chhaap("join: %s\n", joined);
+
+    io.chhaap("tamam\n");
+    chu 0;
+}

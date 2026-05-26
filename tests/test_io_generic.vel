@@ -1,0 +1,11 @@
+anaw io;
+
+kar main() -> adad {
+    io.print(42);
+    io.print(3.14);
+    io.println("سلام");
+    io.debug(100);
+    io.debug(2.718);
+    io.debug(1);
+    chu 0;
+}

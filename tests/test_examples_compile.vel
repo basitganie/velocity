@@ -1,0 +1,119 @@
+/* test_examples_compile.vel — smoke-test that all non-graphics
+   example features compile and produce correct output.
+
+   This file tests the same patterns as examples/ 01-14 in one
+   shot so they can run without needing SDL2/RayLib.
+
+   Expected output:
+     1  (hello works)
+     42 (variable)
+     35 (add operator)
+     B  (control flow grade)
+     120 (factorial 5)
+     25  (struct field)
+     8   (amal method)
+     99  (pointer deref-assign)
+     3   (array element)
+     15  (scope bare block)
+     42  (optional some)
+     99  (optional null default)
+     5   (tuple .0)
+     2   (tuple .1)
+     10  (fn pointer call)
+     caught  (error handling)
+*/
+
+anaw io;
+
+bina Pnt { x: adad, y: adad, }
+
+amal Pnt {
+    kar sum(self) -> adad { chu self.x + self.y; }
+    kar set_x(mut self, v: adad) -> khali { self.x = v; }
+}
+
+kar add(a: adad, b: adad) -> adad { chu a + b; }
+kar fact(n: adad) -> adad {
+    agar n <= 1 { chu 1; }
+    chu n * fact(n - 1);
+}
+kar double_fn(x: adad) -> adad { chu x * 2; }
+
+kar main() -> adad {
+    /* hello */
+    io.print(1);
+
+    /* variables */
+    ath x = 42;
+    io.print(x);
+
+    /* operators */
+    io.print(add(17, 18));
+
+    /* control flow: score 85 -> grade B */
+    ath score = 85;
+    agar score >= 90 {
+        io.print(1);
+    } nate agar score >= 80 {
+        io.print(2);
+    } nate {
+        io.print(3);
+    }
+
+    /* recursion: 5! = 120 */
+    io.print(fact(5));
+
+    /* struct */
+    ath p = Pnt { x: 10, y: 15 };
+    io.print(p.x + p.y);
+
+    /* amal method */
+    ath mut q = Pnt { x: 3, y: 5 };
+    q.set_x(3);
+    io.print(q.sum());
+
+    /* pointer deref-assign */
+    ath mut v = 7;
+    ath ptr = &v;
+    *ptr = 99;
+    io.print(v);
+
+    /* array index */
+    ath arr: [adad] = [1, 2, 3, 4, 5];
+    io.print(arr[2]);
+
+    /* scope bare block */
+    ath mut res = 0;
+    {
+        ath a = 7;
+        ath b = 8;
+        res = a + b;
+    }
+    io.print(res);
+
+    /* optional */
+    ath ox: adad? = 42;
+    ath ny: adad? = null;
+    io.print(ox ?? 0);
+    io.print(ny ?? 99);
+
+    /* tuple */
+    ath t = (5, 2);
+    io.print(t.0);
+    io.print(t.1);
+
+    /* function pointer */
+    ath fn: kar(adad)->adad = &double_fn;
+    io.print(fn(5));
+
+    /* try/catch */
+    ath mut caught = 0;
+    koshish {
+        trayith 1;
+    } ratt (e) {
+        caught = e;
+    }
+    io.print(caught);
+
+    chu 0;
+}

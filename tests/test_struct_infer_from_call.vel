@@ -1,0 +1,17 @@
+anaw io;
+
+bina P {
+    x: adad,
+    y: adad,
+}
+
+kar make() -> P {
+    ath p = P { x: 7, y: 9 };
+    chu p;
+}
+
+kar main() -> adad {
+    ath q = make(); /* should infer `P` */
+    io.chhaap("(%d, %d)\n", q.x, q.y);
+    chu 0;
+}

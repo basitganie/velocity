@@ -1,0 +1,124 @@
+anaw io;
+anaw system;
+anaw lafz;
+anaw toml;
+
+kar main() -> adad {
+
+    ath args: [lafz] = system.argv();
+
+    agar len(args) < 2 {
+        io.chhaap("usage: toml_parser <file.toml>\n");
+        chu 1;
+    }
+
+    ath file: lafz = args[1];
+
+    agar !io.file_exists(file) {
+        io.chhaap("error: file not found: %s\n", file);
+        chu 1;
+    }
+
+    ath src: lafz = io.file_read(file);
+
+    /* declare buffers large enough — pre-fill with zeros */
+    ath mut buf_name:    [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    ath mut buf_version: [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    ath mut buf_edition: [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    ath mut buf_output:  [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+
+    ath mut manifest = Manifest{
+        package_name:    buf_name,
+        package_version: buf_version,
+        package_edition: buf_edition,
+        build_output:    buf_output
+    };
+
+    ath mut p = TomlParser{ src: "", pos: 0, len: 0, section: 0 };
+    p.src     = src;
+    p.pos     = 0;
+    p.len     = len(src);
+    p.section = SEC_NONE;
+
+    yeli !toml.p_eof(&p) {
+
+        toml.skip_space(&p);
+
+        agar toml.p_ch(&p) == 10 { toml.p_adv(&p); }
+        agar toml.p_ch(&p) == 35 { toml.skip_line(&p); }
+
+        agar toml.p_ch(&p) == 91 {
+            toml.p_adv(&p);
+            toml.skip_space(&p);
+            ath sp = p.pos;
+            agar toml.match_word(p.src, sp, "package", 7) { p.section = SEC_PACKAGE; }
+            agar toml.match_word(p.src, sp, "build",   5) { p.section = SEC_BUILD;   }
+            ath mut g1 = poz;
+            yeli g1 {
+                ath c1 = lafz.char_at(p.src, p.pos);
+                ath mut v1 = 0;
+                agar c1 >= 97 wa c1 <= 122 { v1 = 1; }
+                agar c1 >= 65 wa c1 <= 90  { v1 = 1; }
+                agar c1 >= 48 wa c1 <= 57  { v1 = 1; }
+                agar c1 == 95 { v1 = 1; }
+                agar c1 == 45 { v1 = 1; }
+                agar v1 == 1  { p.pos = p.pos + 1; }
+                agar v1 == 0  { g1 = apuz; }
+            }
+            toml.skip_space(&p);
+            agar toml.p_ch(&p) == 93 { toml.p_adv(&p); }
+        }
+
+        agar toml.is_ident_char(toml.p_ch(&p)) {
+            ath kstart = p.pos;
+            ath mut g2 = poz;
+            yeli g2 {
+                ath c2 = lafz.char_at(p.src, p.pos);
+                ath mut v2 = 0;
+                agar c2 >= 97 wa c2 <= 122 { v2 = 1; }
+                agar c2 >= 65 wa c2 <= 90  { v2 = 1; }
+                agar c2 >= 48 wa c2 <= 57  { v2 = 1; }
+                agar c2 == 95 { v2 = 1; }
+                agar c2 == 45 { v2 = 1; }
+                agar v2 == 1  { p.pos = p.pos + 1; }
+                agar v2 == 0  { g2 = apuz; }
+            }
+
+            toml.skip_space(&p);
+
+            agar toml.p_ch(&p) == 61 {
+                toml.p_adv(&p);
+                toml.skip_space(&p);
+
+                agar p.section == SEC_PACKAGE {
+                    agar toml.match_word(p.src, kstart, "name",    4) {
+                        toml.read_into_buf(&p, manifest.package_name,    64);
+                    }
+                    agar toml.match_word(p.src, kstart, "version", 7) {
+                        toml.read_into_buf(&p, manifest.package_version, 64);
+                    }
+                    agar toml.match_word(p.src, kstart, "edition", 7) {
+                        toml.read_into_buf(&p, manifest.package_edition, 64);
+                    }
+                }
+                agar p.section == SEC_BUILD {
+                    agar toml.match_word(p.src, kstart, "output",  6) {
+                        toml.read_into_buf(&p, manifest.build_output,    64);
+                    }
+                }
+            }
+
+            toml.skip_line(&p);
+        }
+
+        agar !toml.p_eof(&p) wa toml.p_ch(&p) == 10 { toml.p_adv(&p); }
+    }
+
+    io.chhaap("name     = %s\n", manifest.package_name);
+    io.chhaap("version  = %s\n", manifest.package_version);
+    io.chhaap("edition  = %s\n", manifest.package_edition);
+    io.chhaap("output   = %s\n", manifest.build_output);
+
+    chu 0;
+}
+

@@ -1,0 +1,88 @@
+/* ============================================================
+   16_math.vel — math Module
+   Run: ./vel examples/16_math.vel -o /tmp/math_ex && /tmp/math_ex
+   ============================================================
+
+   anaw math;  — imports all math functions
+
+   Constants : math.pi()  math.tau()  math.e()  math.inf()  math.nan()
+   Basic     : abs fabs iabs min max clamp floor ceil round trunc
+   Power     : sqrt cbrt pow exp exp2 log log2 log10
+   Trig      : sin cos tan asin acos atan atan2
+   Hyperbolic: sinh cosh tanh
+   Number    : factorial gcd lcm isqrt comb perm
+   Float     : isnan isinf isfinite isclose modf frexp
+   Array     : fsum prod sumprod
+   ============================================================ */
+
+anaw io;
+anaw math;
+
+kar main() -> adad {
+    /* ---- constants ---- */
+    io.chhaap("pi  = %f\n", math.pi());
+    io.chhaap("e   = %f\n", math.e());
+    io.chhaap("tau = %f\n", math.tau());
+
+    /* ---- basic ---- */
+    io.chhaap("\n--- basic ---\n");
+    io.chhaap("abs(-7.5)     = %f\n", math.abs(-7.5));
+    io.chhaap("iabs(-42)     = %d\n", math.iabs(-42));
+    io.chhaap("min(3,7)      = %d\n", math.min(3, 7));
+    io.chhaap("max(3,7)      = %d\n", math.max(3, 7));
+    io.chhaap("clamp(15,0,10)= %d\n", math.clamp(15, 0, 10));
+    io.chhaap("floor(3.7)    = %f\n", math.floor(3.7));
+    io.chhaap("ceil(3.2)     = %f\n", math.ceil(3.2));
+    io.chhaap("trunc(3.9)    = %f\n", math.trunc(3.9));
+
+    /* ---- power / log ---- */
+    io.chhaap("\n--- power/log ---\n");
+    io.chhaap("sqrt(144)  = %f\n", math.sqrt(144.0));
+    io.chhaap("cbrt(27)   = %f\n", math.cbrt(27.0));
+    io.chhaap("pow(2,10)  = %f\n", math.pow(2.0, 10));
+    io.chhaap("exp(1)     = %f\n", math.exp(1.0));
+    io.chhaap("log(e)     = %f\n", math.log(math.e()));
+    io.chhaap("log2(8)    = %f\n", math.log2(8.0));
+    io.chhaap("log10(100) = %f\n", math.log10(100.0));
+
+    /* ---- trig ---- */
+    io.chhaap("\n--- trig ---\n");
+    ath pi = math.pi();
+    io.chhaap("sin(pi/2)  = %f\n", math.sin(pi / 2.0));
+    io.chhaap("cos(0)     = %f\n", math.cos(0.0));
+    io.chhaap("tan(pi/4)  = %f\n", math.tan(pi / 4.0));
+    io.chhaap("atan2(1,1) = %f\n", math.atan2(1.0, 1.0));
+    io.chhaap("degrees(pi)= %f\n", math.degrees(pi));
+    io.chhaap("radians(180)=%f\n", math.radians(180.0));
+
+    /* ---- integer math ---- */
+    io.chhaap("\n--- integer ---\n");
+    io.chhaap("factorial(10)= %d\n", math.factorial(10));
+    io.chhaap("gcd(48,18)   = %d\n", math.gcd(48, 18));
+    io.chhaap("lcm(4,6)     = %d\n", math.lcm(4, 6));
+    io.chhaap("isqrt(144)   = %d\n", math.isqrt(144));
+    io.chhaap("comb(5,2)    = %d\n", math.comb(5, 2));
+    io.chhaap("perm(5,2)    = %d\n", math.perm(5, 2));
+
+    /* ---- float checks ---- */
+    io.chhaap("\n--- float checks ---\n");
+    io.chhaap("isnan(nan)   = %d\n", math.isnan(math.nan()));
+    io.chhaap("isinf(inf)   = %d\n", math.isinf(math.inf()));
+    io.chhaap("isfinite(3.14)=%d\n", math.isfinite(3.14));
+    io.chhaap("isclose(1,1) = %d\n", math.isclose(1.0, 1.0));
+
+    /* ---- array functions ---- */
+    io.chhaap("\n--- array ---\n");
+    ath xs: [ashari] = [1.0, 2.0, 3.0, 4.0, 5.0];
+    ath ys: [ashari] = [2.0, 2.0, 2.0, 2.0, 2.0];
+    io.chhaap("fsum([1..5]) = %f\n", math.fsum(xs));
+    io.chhaap("prod([1..5]) = %f\n", math.prod(xs));
+    io.chhaap("sumprod      = %f\n", math.sumprod(xs, ys));
+
+    /* ---- distance / hypot ---- */
+    io.chhaap("\n--- geometry ---\n");
+    io.chhaap("hypot(3,4)      = %f\n", math.hypot(3.0, 4.0));
+    io.chhaap("dist(0,0,3,4)   = %f\n", math.dist(0.0, 0.0, 3.0, 4.0));
+
+    chu 0;
+}

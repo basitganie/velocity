@@ -1,0 +1,41 @@
+anaw io;
+anaw system;
+
+kar main() -> adad {
+    # system.cmd — capture stdout
+    ath uname: lafz = system.cmd("uname -s");
+    io.chhaap("uname:  %s\n", uname);
+
+    # capture numeric output
+    ath num: lafz = system.cmd("echo 42");
+    io.chhaap("echo 42: %s\n", num);
+
+    # system.run — returns exit code
+    ath ok_code: adad = system.run("true");
+    io.chhaap("true exit:  %d\n", ok_code);
+
+    ath fail_code: adad = system.run("false");
+    io.chhaap("false exit: %d\n", fail_code);
+
+    # system.sh (helper alias)
+    ath yr: lafz = system.sh("date +%Y");
+    io.chhaap("year: %s\n", yr);
+
+    # system.ok helper
+    ath yes: adad = system.ok("true");
+    ath no:  adad = system.ok("false");
+    io.chhaap("ok(true)=%d  ok(false)=%d\n", yes, no);
+
+    # system.getenv and getenv_safe
+    ath home: lafz = system.getenv("HOME");
+    io.chhaap("HOME=%s\n", home);
+
+    ath miss: lafz = system.getenv_safe("__VEL_MISSING_9XQ");
+    io.chhaap("missing env (safe)='%s'\n", miss);
+
+    # argc/argv
+    ath ac: adad = system.argc();
+    io.chhaap("argc=%d\n", ac);
+
+    chu 0;
+}

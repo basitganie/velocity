@@ -1,0 +1,6 @@
+anaw io;
+anaw AI;
+kar main() -> adad {
+    io.chhaap("Hello, World!\n");
+    chu 0;
+}

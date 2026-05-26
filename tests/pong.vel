@@ -1,0 +1,298 @@
+/* ============================================================
+   20_raylib.vel — RayLib: Pong
+   ============================================================
+
+   HOW TO RUN:
+     ./velc tests/pong.vel -o pong
+     ./pong
+
+   Controls:
+     Player 1  W = up / S = down  (press again to stop)
+     Player 2  UP = up / DOWN = down  (press again to stop)
+     SPACE  start / pause / resume
+     R      full reset
+     ESC    quit
+   ============================================================ */
+
+anaw raylib;
+anaw io;
+
+saabit SCREEN_W   = 900;
+saabit SCREEN_H   = 600;
+saabit PAD_W      = 14;
+saabit PAD_H      = 90;
+saabit PAD_SPEED  = 5;
+saabit PAD_MARGIN = 20;
+saabit BALL_SIZE  = 12;
+saabit WIN_SCORE  = 7;
+
+saabit STATE_MENU    = 0;
+saabit STATE_PLAYING = 1;
+saabit STATE_PAUSED  = 2;
+saabit STATE_OVER    = 3;
+
+/* direction constants */
+saabit DIR_STOP = 0;
+saabit DIR_UP   = 1;
+saabit DIR_DOWN = 2;
+
+kar score_str(n: adad) -> lafz {
+    agar n == 0 { chu "0"; }
+    agar n == 1 { chu "1"; }
+    agar n == 2 { chu "2"; }
+    agar n == 3 { chu "3"; }
+    agar n == 4 { chu "4"; }
+    agar n == 5 { chu "5"; }
+    agar n == 6 { chu "6"; }
+    agar n == 7 { chu "7"; }
+    agar n == 8 { chu "8"; }
+    chu "9";
+}
+
+kar main() -> adad {
+    raylib.init_window(SCREEN_W, SCREEN_H, "Velocity Pong");
+    raylib.set_target_fps(60);
+
+    ath mut p1y: ashari = 255.0;
+    ath mut p2y: ashari = 255.0;
+
+    /* direction state — toggled by is_key_pressed, same pattern as paused in original */
+    ath mut p1_dir = DIR_STOP;
+    ath mut p2_dir = DIR_STOP;
+
+    ath mut _bx:  ashari = 450.0;
+    ath mut _by:  ashari = 300.0;
+    ath mut _bvx: ashari = 5.0;
+    ath mut _bvy: ashari = 3.5;
+
+    ath mut score1 = 0;
+    ath mut score2 = 0;
+    ath mut state  = STATE_MENU;
+
+    yeli na raylib.window_should_close() {
+
+        /* ---- SPACE ---- */
+        agar raylib.is_key_pressed(KEY_SPACE) {
+            agar state == STATE_MENU ya state == STATE_OVER {
+                p1y    = 255.0;
+                p2y    = 255.0;
+                p1_dir = DIR_STOP;
+                p2_dir = DIR_STOP;
+                _bx    = 450.0;
+                _by    = 300.0;
+                _bvx   = 5.0;
+                _bvy   = 3.5;
+                score1 = 0;
+                score2 = 0;
+                state  = STATE_PLAYING;
+            }
+            agar state == STATE_PLAYING {
+                state = STATE_PAUSED;
+            }
+            agar state == STATE_PAUSED {
+                state = STATE_PLAYING;
+            }
+        }
+
+        /* ---- R ---- */
+        agar raylib.is_key_pressed(KEY_R) {
+            p1y    = 255.0;
+            p2y    = 255.0;
+            p1_dir = DIR_STOP;
+            p2_dir = DIR_STOP;
+            _bx    = 450.0;
+            _by    = 300.0;
+            _bvx   = 5.0;
+            _bvy   = 3.5;
+            score1 = 0;
+            score2 = 0;
+            state  = STATE_MENU;
+        }
+
+        /* ---- Player 1: W toggles up, S toggles down ---- */
+        agar raylib.is_key_pressed(KEY_W) {
+            agar p1_dir == DIR_UP {
+                p1_dir = DIR_STOP;
+            }
+            agar p1_dir == DIR_STOP ya p1_dir == DIR_DOWN {
+                p1_dir = DIR_UP;
+            }
+        }
+        agar raylib.is_key_pressed(KEY_S) {
+            agar p1_dir == DIR_DOWN {
+                p1_dir = DIR_STOP;
+            }
+            agar p1_dir == DIR_STOP ya p1_dir == DIR_UP {
+                p1_dir = DIR_DOWN;
+            }
+        }
+
+        /* ---- Player 2: UP toggles up, DOWN toggles down ---- */
+        agar raylib.is_key_pressed(KEY_UP) {
+            agar p2_dir == DIR_UP {
+                p2_dir = DIR_STOP;
+            }
+            agar p2_dir == DIR_STOP ya p2_dir == DIR_DOWN {
+                p2_dir = DIR_UP;
+            }
+        }
+        agar raylib.is_key_pressed(KEY_DOWN) {
+            agar p2_dir == DIR_DOWN {
+                p2_dir = DIR_STOP;
+            }
+            agar p2_dir == DIR_STOP ya p2_dir == DIR_UP {
+                p2_dir = DIR_DOWN;
+            }
+        }
+
+        /* ---- UPDATE ---- */
+        agar state == STATE_PLAYING {
+
+            /* move paddles according to direction state */
+            agar p1_dir == DIR_UP   { p1y = p1y - PAD_SPEED; }
+            agar p1_dir == DIR_DOWN { p1y = p1y + PAD_SPEED; }
+            agar p2_dir == DIR_UP   { p2y = p2y - PAD_SPEED; }
+            agar p2_dir == DIR_DOWN { p2y = p2y + PAD_SPEED; }
+
+            /* clamp paddles — auto-stop at edges */
+            agar p1y < 0.0 {
+                p1y    = 0.0;
+                p1_dir = DIR_STOP;
+            }
+            agar p1y > SCREEN_H - PAD_H {
+                p1y    = SCREEN_H - PAD_H;
+                p1_dir = DIR_STOP;
+            }
+            agar p2y < 0.0 {
+                p2y    = 0.0;
+                p2_dir = DIR_STOP;
+            }
+            agar p2y > SCREEN_H - PAD_H {
+                p2y    = SCREEN_H - PAD_H;
+                p2_dir = DIR_STOP;
+            }
+
+            /* ball movement */
+            _bx = _bx + _bvx;
+            _by = _by + _bvy;
+
+            agar _by < BALL_SIZE {
+                _by  = BALL_SIZE;
+                _bvy = 0.0 - _bvy;
+            }
+            agar _by > SCREEN_H - BALL_SIZE {
+                _by  = SCREEN_H - BALL_SIZE;
+                _bvy = 0.0 - _bvy;
+            }
+
+            /* left paddle collision */
+            agar _bx - BALL_SIZE < PAD_MARGIN + PAD_W wa _by > p1y wa _by < p1y + PAD_H {
+                _bx  = PAD_MARGIN + PAD_W + BALL_SIZE;
+                _bvx = 0.0 - _bvx;
+                agar _bvx > 0.0 { _bvx = _bvx + 0.2; }
+                agar _bvx < 0.0 { _bvx = _bvx - 0.2; }
+            }
+
+            /* right paddle collision */
+            agar _bx + BALL_SIZE > SCREEN_W - PAD_MARGIN - PAD_W wa _by > p2y wa _by < p2y + PAD_H {
+                _bx  = SCREEN_W - PAD_MARGIN - PAD_W - BALL_SIZE;
+                _bvx = 0.0 - _bvx;
+                agar _bvx > 0.0 { _bvx = _bvx + 0.2; }
+                agar _bvx < 0.0 { _bvx = _bvx - 0.2; }
+            }
+
+            /* ball exits left */
+            agar _bx < 0 {
+                score2 = score2 + 1;
+                _bx    = 450.0;
+                _by    = 300.0;
+                _bvx   = 5.0;
+                _bvy   = 3.5;
+                p1_dir = DIR_STOP;
+                p2_dir = DIR_STOP;
+                agar score2 >= WIN_SCORE { state = STATE_OVER; }
+            }
+
+            /* ball exits right */
+            agar _bx > SCREEN_W {
+                score1 = score1 + 1;
+                _bx    = 450.0;
+                _by    = 300.0;
+                _bvx   = 0.0 - 5.0;
+                _bvy   = 3.5;
+                p1_dir = DIR_STOP;
+                p2_dir = DIR_STOP;
+                agar score1 >= WIN_SCORE { state = STATE_OVER; }
+            }
+        }
+
+        /* ---- DRAW ---- */
+        raylib.begin_drawing();
+        raylib.clear_background(raylib.color_black());
+
+        /* dashed centre line */
+        ath mut dy = 10;
+        yeli dy < SCREEN_H {
+            raylib.draw_rectangle(448, dy, 4, 20, raylib.color_darkgray());
+            dy = dy + 40;
+        }
+
+        /* paddles */
+        raylib.draw_rectangle(PAD_MARGIN, p1y, PAD_W, PAD_H, raylib.color_white());
+        raylib.draw_rectangle(SCREEN_W - PAD_MARGIN - PAD_W, p2y, PAD_W, PAD_H, raylib.color_white());
+
+        /* ball */
+        raylib.draw_rectangle(
+            _bx - BALL_SIZE, _by - BALL_SIZE,
+            BALL_SIZE * 2,   BALL_SIZE * 2,
+            raylib.color_white()
+        );
+
+        /* scores */
+        ath s1_str = score_str(score1);
+        ath s2_str = score_str(score2);
+        raylib.draw_text(s1_str, 360, 28, 52, raylib.color_white());
+        raylib.draw_text(s2_str, 516, 28, 52, raylib.color_white());
+
+        /* paddle direction indicators */
+        agar p1_dir == DIR_UP   { raylib.draw_text("^", 22, p1y - 20, 20, raylib.color_yellow()); }
+        agar p1_dir == DIR_DOWN { raylib.draw_text("v", 22, p1y + PAD_H + 4, 20, raylib.color_yellow()); }
+        agar p2_dir == DIR_UP   { raylib.draw_text("^", SCREEN_W - 34, p2y - 20, 20, raylib.color_yellow()); }
+        agar p2_dir == DIR_DOWN { raylib.draw_text("v", SCREEN_W - 34, p2y + PAD_H + 4, 20, raylib.color_yellow()); }
+
+        /* overlays */
+        agar state == STATE_MENU {
+            raylib.draw_rectangle(175, 185, 550, 240, raylib.color_darkgray());
+            raylib.draw_text("P  O  N  G",              330, 205, 40, raylib.color_yellow());
+            raylib.draw_text("SPACE to start",           315, 268, 26, raylib.color_white());
+            raylib.draw_text("P1: W=up S=down",          210, 318, 20, raylib.color_gray());
+            raylib.draw_text("P2: UP=up DOWN=down",      480, 318, 20, raylib.color_gray());
+            raylib.draw_text("press key to move, again to stop", 248, 352, 18, raylib.color_gray());
+            raylib.draw_text("R = reset   ESC = quit",   295, 382, 18, raylib.color_darkgray());
+        }
+
+        agar state == STATE_PAUSED {
+            raylib.draw_rectangle(300, 235, 300, 110, raylib.color_darkgray());
+            raylib.draw_text("PAUSED",          368, 255, 34, raylib.color_yellow());
+            raylib.draw_text("SPACE to resume", 314, 305, 22, raylib.color_white());
+        }
+
+        agar state == STATE_OVER {
+            raylib.draw_rectangle(200, 190, 500, 220, raylib.color_darkgray());
+            agar score1 >= WIN_SCORE {
+                raylib.draw_text("PLAYER 1 WINS!", 285, 215, 38, raylib.color_yellow());
+            }
+            agar score2 >= WIN_SCORE {
+                raylib.draw_text("PLAYER 2 WINS!", 285, 215, 38, raylib.color_yellow());
+            }
+            raylib.draw_text("SPACE to play again",   298, 288, 24, raylib.color_white());
+            raylib.draw_text("R = reset   ESC = quit", 295, 340, 18, raylib.color_darkgray());
+        }
+
+        raylib.draw_fps(8, SCREEN_H - 22);
+        raylib.end_drawing();
+    }
+
+    raylib.close_window();
+    chu 0;
+}

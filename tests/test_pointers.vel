@@ -1,0 +1,10 @@
+anaw io;
+
+kar main() -> adad {
+    ath mut x: adad = 10;
+    ath p: adad = &x;
+    io.print(*p);
+    *p = 99;
+    io.print(x);
+    chu 0;
+}

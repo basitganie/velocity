@@ -1,0 +1,93 @@
+/* ============================================================
+   05_functions.vel — Functions and Recursion
+   Run: ./vel examples/05_functions.vel -o /tmp/fn && /tmp/fn
+   ============================================================
+
+   Syntax:
+     kar name(param: Type, ...) -> ReturnType { body }
+     chu expr;   — return a value
+     khali       — void return type
+   ============================================================ */
+
+anaw io;
+
+/* ---- basic function ---- */
+kar add(a: adad, b: adad) -> adad {
+    chu a + b;
+}
+
+/* ---- void function ---- */
+kar greet(name: lafz) -> khali {
+    io.chhaap("Salam, %s!\n", name);
+}
+
+/* ---- multiple parameters ---- */
+kar clamp(x: adad, lo: adad, hi: adad) -> adad {
+    agar x < lo { chu lo; }
+    agar x > hi { chu hi; }
+    chu x;
+}
+
+/* ---- float function ---- */
+kar circle_area(r: ashari) -> ashari {
+    chu 3.14159265 * r * r;
+}
+
+/* ---- recursive: factorial ---- */
+kar factorial(n: adad) -> adad {
+    agar n <= 1 { chu 1; }
+    chu n * factorial(n - 1);
+}
+
+/* ---- recursive: fibonacci ---- */
+kar fib(n: adad) -> adad {
+    agar n <= 1 { chu n; }
+    chu fib(n - 1) + fib(n - 2);
+}
+
+/* ---- recursive: power ---- */
+kar ipow(base: adad, exp: adad) -> adad {
+    agar exp == 0 { chu 1; }
+    chu base * ipow(base, exp - 1);
+}
+
+/* ---- bool return ---- */
+kar is_even(n: adad) -> bool {
+    chu n % 2 == 0;
+}
+
+kar is_prime(n: adad) -> bool {
+    agar n < 2 { chu apuz; }
+    ath mut i = 2;
+    yeli i * i <= n {
+        agar n % i == 0 { chu apuz; }
+        i += 1;
+    }
+    chu poz;
+}
+
+kar main() -> adad {
+    greet("Basit");
+
+    io.chhaap("3 + 7     = %d\n", add(3, 7));
+    io.chhaap("clamp(-5) = %d\n", clamp(-5, 0, 10));
+    io.chhaap("clamp(15) = %d\n", clamp(15, 0, 10));
+    io.chhaap("area(5.0) = %f\n", circle_area(5.0));
+
+    io.chhaap("10!       = %d\n", factorial(10));
+    io.chhaap("fib(10)   = %d\n", fib(10));
+    io.chhaap("2^10      = %d\n", ipow(2, 10));
+
+    io.chhaap("is_even(4)  = %d\n", is_even(4));
+    io.chhaap("is_prime(17)= %d\n", is_prime(17));
+    io.chhaap("is_prime(18)= %d\n", is_prime(18));
+
+    /* ---- print primes up to 30 ---- */
+    io.chhaap("primes <30: ");
+    bar (ath mut p = 2; p < 30; p += 1) {
+        agar is_prime(p) { io.chhaap("%d ", p); }
+    }
+    io.chhaap("\n");
+
+    chu 0;
+}

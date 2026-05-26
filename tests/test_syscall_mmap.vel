@@ -1,0 +1,13 @@
+anaw io;
+anaw system;
+
+kar main() -> adad {
+    # mmap anonymous (flags=34=MAP_PRIVATE|MAP_ANON, prot=3=RWRW)
+    ath ptr: adad = system.mmap(0, 4096, 3, 34);
+    io.print(ptr != 0);   # 1 — got a real pointer
+    system.munmap(ptr, 4096);
+    io.print(1);          # survived munmap
+    ath pid: adad = system.getpid();
+    io.print(pid > 0);    # 1
+    chu 0;
+}

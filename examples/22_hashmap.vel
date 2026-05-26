@@ -1,0 +1,67 @@
+anaw io;
+anaw hashmap;
+
+kar main() -> adad {
+
+    /* ---- create a map with initial capacity 16 ---- */
+    ath mut m = hashmap.new(16);
+
+    /* ---- insert mixed types ---- */
+    hashmap.set_int(m,   "score",  9001);
+    hashmap.set_int(m,   "level",  7);
+    hashmap.set_float(m, "ratio",  3.14);
+    hashmap.set_str(m,   "name",   "Basit Ahmad");
+    hashmap.set_str(m,   "city",  "Islamabad");
+
+    io.chhaap("count after 5 inserts: %d\n", hashmap.count(m));
+
+    /* ---- lookup ---- */
+    ath score: adad  = hashmap.get_int(m,   "score");
+    ath ratio: ashari = hashmap.get_float(m, "ratio");
+    ath name:  lafz  = hashmap.get_str(m,   "name");
+
+    io.chhaap("score = %d (expect: 9001)\n", score);
+    io.chhaap("ratio = %f (expect: 3.14)\n", ratio);
+    io.chhaap("naam  = %s (expect: Basit Ahmad)\n", name);
+
+    /* ---- has / missing key ---- */
+    io.chhaap("has 'score':   %b (expect: poz)\n", hashmap.has(m, "score"));
+    io.chhaap("has 'missing': %b (expect: apuz)\n", hashmap.has(m, "missing"));
+
+    /* ---- update existing key ---- */
+    io.chhaap("count before update : %d (expect: 5)\n", hashmap.count(m));
+    hashmap.set_int(m, "score", 9999);
+    io.chhaap("score after update: %d (expect: 9999)\n", hashmap.get_int(m, "score"));
+    io.chhaap("count after update (no change = 5): %d\n", hashmap.count(m));
+
+    /* ---- delete ---- */
+    ath deleted: adad = hashmap.delete(m, "level");
+    io.chhaap("deleted 'level': %d\n", deleted);
+    io.chhaap("count after delete: %d\n", hashmap.count(m));
+    io.chhaap("has 'level' now: %d\n", hashmap.has(m, "level"));
+
+    /* ---- wrong type returns 0 ---- */
+    ath wrong: adad = hashmap.get_int(m, "naam");  /* naam is lafz, not adad */
+    io.chhaap("get_int on string key: %d (expect 0)\n", wrong);
+
+    /* ---- stress: fill past initial capacity to trigger grow ---- */
+    io.chhaap("\nfilling 50 entries to trigger resize...\n");
+    ath mut i = 0;
+    yeli i < 50 {
+        /* use lafz.format once that module exists; for now use a static key pattern */
+        hashmap.set_int(m, "k0", i);   /* overwrites same key, just tests grow path */
+        i += 1;
+    }
+    io.chhaap("done. count: %d\n", hashmap.count(m));
+
+    /* ---- clear ---- */
+    hashmap.clear(m);
+    io.chhaap("count after clear: %d\n", hashmap.count(m));
+    io.chhaap("has 'naam' after clear: %d\n", hashmap.has(m, "naam"));
+
+    /* ---- free ---- */
+    hashmap.free(m);
+    io.chhaap("map freed.\n");
+
+    chu 0;
+}

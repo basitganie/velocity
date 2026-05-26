@@ -1,0 +1,6 @@
+anaw io::chhaap;
+
+kar main() -> adad {
+    chhaap("انتخابی درآمد کام کر رہا ہے\n");
+    chu 0;
+}

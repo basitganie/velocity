@@ -1,0 +1,95 @@
+/* ============================================================
+   08_pointers.vel — Pointers (&, *, deref-assign)
+   Run: ./vel examples/08_pointers.vel -o /tmp/ptr && /tmp/ptr
+   ============================================================
+
+   Syntax:
+     ath p = &x;              — take address of variable
+     ath v = *p;              — dereference pointer (read)
+     *p = 42;                 — write through pointer
+
+   Function parameter forms:
+     kar f(&val: adad)        — reference param (& before name)
+                                  caller passes &x or a *adad variable
+                                  inside the body: *val reads/writes it
+
+   Variable pointer form:
+     ath *px = &x;            — pointer variable (prefix * on name)
+     ath ptr: *adad = &x;     — same with explicit type annotation
+
+   ============================================================ */
+
+anaw io;
+
+bina Rect {
+    x: adad,
+    y: adad,
+    w: adad,
+    h: adad,
+}
+
+/* ---- reference param: doubles the value in place ---- */
+kar double_in_place(&p: adad) -> khali {
+    *p = *p * 2;
+}
+
+/* ---- swap two integers via reference params ---- */
+kar swap(&a: adad, &b: adad) -> khali {
+    ath tmp: adad = *a;
+    *a = *b;
+    *b = tmp;
+}
+
+/* ---- reference param to struct ---- */
+kar zero_rect(&r: Rect) -> khali {
+    ath px = &r.x;
+    ath py = &r.y;
+    *px = 0;
+    *py = 0;
+}
+
+kar main() -> adad {
+    /* ---- basic address-of and dereference ---- */
+    ath mut x = 10;
+    ath p = &x;
+    io.chhaap("x  = %d\n", x);
+    io.chhaap("*p = %d\n", *p);
+
+    /* ---- write through pointer ---- */
+    *p = 99;
+    io.chhaap("x after *p=99 : %d\n", x);
+
+    /* ---- pass &var to reference param ---- */
+    ath mut n = 7;
+    double_in_place(&n);
+    io.chhaap("n after double = %d\n", n);   /* 14 */
+    double_in_place(&n);
+    io.chhaap("n after double = %d\n", n);   /* 28 */
+
+    /* ---- pass pointer variable to reference param ---- */
+    ath mut m = 5;
+    ath *pm = &m;
+    double_in_place(pm);
+    io.chhaap("m after double = %d\n", m);   /* 10 */
+
+    /* ---- swap ---- */
+    ath mut a = 100;
+    ath mut b = 200;
+    io.chhaap("before swap: a=%d b=%d\n", a, b);
+    swap(&a, &b);
+    io.chhaap("after  swap: a=%d b=%d\n", a, b);
+
+    /* ---- pointer to struct ---- */
+    ath mut r = Rect { x: 5, y: 10, w: 100, h: 50 };
+    io.chhaap("rect before: x=%d y=%d\n", r.x, r.y);
+    zero_rect(&r);
+    io.chhaap("rect after:  x=%d y=%d\n", r.x, r.y);
+
+    /* ---- explicit pointer type annotation in variable ---- */
+    ath mut val = 42;
+    ath ptr: *adad = &val;
+    ath got: adad = *ptr;
+    io.chhaap("got = %d\n", got);
+
+    chu 0;
+}

@@ -1,0 +1,10 @@
+anaw io;
+anaw system;
+
+kar main() -> adad {
+    ath pid: adad = system.getpid();
+    io.print(pid);
+    ath ppid: adad = system.getppid();
+    io.print(ppid);
+    chu 0;
+}

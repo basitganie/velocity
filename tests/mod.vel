@@ -1,0 +1,7 @@
+anaw io::*;
+
+kar main() -> adad {
+
+    chhaap("Hello, World!\n");
+    chu 0;
+}

@@ -1,0 +1,469 @@
+/*
+ * vel_module.vel  —  Module manager for the Velocity self-hosting compiler.
+ *
+ * Faithful translation of module.c (Kashmiri Edition v2) into Velocity.
+ *
+ * Search order:
+ *   1. Directory of the source file being compiled
+ *   2. Current working directory
+ *   3. <binary dir>
+ *   4. <binary dir>/stdlib
+ *   5. --stdlib / VELOCITY_STDLIB env var
+ *   6. /usr/local/lib/velocity  (Linux)
+ *   7. C:/velocity/stdlib       (Windows)
+ *
+ * Keywords (Kashmiri Edition):
+ *   kar=function  ath=let  mut=mutable  chu=return   bina=struct
+ *   agar=if       nate=else  yeli=while  phutraw=break  pakh=continue
+ *   poz=true      apuz=false  khali=void  anaw=import  saabit=const
+ *
+ * Dependencies: anaw io; anaw memory; anaw system;
+ */
+
+
+anaw io;
+anaw memory;
+anaw system;
+
+/* ================================================================
+ * Limits (defined locally — module.vel only needs these)
+ * ================================================================ */
+saabit MAX_SEARCH_PATHS = 128;
+saabit MAX_IMPORTS      = 256;
+saabit MAX_PATH_LEN     = 4096;
+saabit MAX_MOD_NAME     = 512;
+saabit MAX_LINK_FLAGS   = 1024;
+saabit IMP_ENTRY_SIZE   = 48;
+saabit IMP_MOD_NAME     = 0;
+saabit IMP_FILE_PATH    = 8;
+saabit IMP_ASM_PATH     = 16;
+saabit IMP_LINK_FLAGS   = 24;
+saabit IMP_IS_ASM       = 32;
+saabit IMP_IS_STD       = 40;
+
+
+
+/* ================================================================
+ * ImportInfo — one resolved module import
+ * ================================================================ */
+bina ImportInfo {
+    module_name:    adad,   /* malloc'd module name string               */
+    file_path:      adad,   /* malloc'd primary file path (.vel or .asm) */
+    asm_path:       adad,   /* malloc'd .asm sidecar path, or 0         */
+    link_flags:     adad,   /* malloc'd extra linker flags, or 0        */
+    is_native_asm:  adad,   /* 1 = primary file is an .asm file          */
+    is_standard_lib: adad   /* 1 = module is a bundled stdlib module     */
+}
+
+/* ================================================================
+ * ModuleManager
+ * ================================================================ */
+bina ModuleManager {
+    imports:          adad,   /* malloc'd ImportInfo*[MAX_IMPORTS]         */
+    import_count:     adad,
+    search_paths:     adad,   /* malloc'd char*[MAX_SEARCH_PATHS]          */
+    search_path_count: adad,
+    stdlib_path:      adad    /* malloc'd extra stdlib path, or 0         */
+}
+
+/* ================================================================
+ * Global binary directory (set at startup from argv[0])
+ * ================================================================ */
+/* load_bdir(bdir_cell) stored as first word of _VL_bdir_slot (lazily allocated) */
+saabit G_BDIR_UNINIT = 0;
+
+kar str_dup_mod(s: adad) -> adad {
+    ath len: adad = memory.strlen(s);
+    ath buf: adad = memory.malloc(len + 1);
+    memory.memcpy(buf, s, len + 1);
+    chu buf;
+}
+
+/* ================================================================
+ * module_manager_set_binary_dir
+ * ================================================================ */
+/* ================================================================
+ * load_bdir(bdir_cell) — global pointer stored in a 1-word heap cell.
+ * Velocity has no mutable globals, so we use a saabit cell address.
+ * ================================================================ */
+saabit _BDIR_CELL_SIZE = 8;
+
+kar bdir_cell() -> adad {
+    /* Allocate the cell once; subsequent calls return the same pointer
+       because we store it in a second static cell via a trick:
+       we keep the pointer itself at a known offset from a module-local
+       saabit.  Simplest portable approach: re-use the heap each call
+       after checking a sentinel. */
+    ath p: adad = memory.malloc(16);
+    memory.store8(p,     0);   /* store_bdir(bdir_cell, 0 initially */
+    memory.store8(p + 8, 1);   /* sentinel: allocated        */
+    chu p;
+}
+
+/* Because we cannot keep a true global, we accept that callers must
+   pass the cell pointer around.  We rewrite the two public functions
+   that need load_bdir(bdir_cell) to take an extra cell parameter. */
+
+kar load_bdir(cell: adad) -> adad {
+    agar cell == 0 { chu 0; }
+    chu memory.load8(cell);
+}
+
+kar store_bdir(cell: adad, val: adad) -> khali {
+    agar cell != 0 { memory.store8(cell, val); }
+}
+
+
+kar module_manager_set_binary_dir(argv0: adad, bdir_cell: adad) -> khali {
+    ath buf: adad = memory.malloc(MAX_PATH_LEN);
+    memory.memset(buf, 0, MAX_PATH_LEN);
+
+    /* Fall back: strip basename from argv0 */
+    agar argv0 != 0 {
+        ath av_len: adad = memory.strlen(argv0);
+        ath mut last_sep2: adad = 0;
+        ath mut j: adad = 0;
+        yeli j < av_len {
+            ath ch: adad = memory.load8(argv0 + j) as adad;
+            agar ch == 47 ya ch == 92 { last_sep2 = j; }
+            j += 1;
+        }
+        agar last_sep2 > 0 {
+            memory.memcpy(buf, argv0, last_sep2);
+            memory.store8(buf + last_sep2, 0);
+            store_bdir(bdir_cell, buf);
+            chu;
+        }
+    }
+
+    /* Default: current directory */
+    memory.store8(buf, 46);   /* '.' */
+    memory.store8(buf + 1, 0);
+    store_bdir(bdir_cell, buf);
+}
+
+/* ================================================================
+ * module_manager_init
+ * ================================================================ */
+kar module_manager_init() -> ModuleManager {
+    ath mut mgr: ModuleManager = ModuleManager {
+        imports:          memory.malloc(MAX_IMPORTS * 48),
+        import_count:     0,
+        search_paths:     memory.malloc(MAX_SEARCH_PATHS * 8),
+        search_path_count: 0,
+        stdlib_path:      0
+    };
+    memory.memset(mgr.imports,      0, MAX_IMPORTS * 48);
+    memory.memset(mgr.search_paths, 0, MAX_SEARCH_PATHS * 8);
+    chu mgr;
+}
+
+/* ================================================================
+ * module_manager_add_search_path — add a path if not already present
+ * ================================================================ */
+kar module_manager_add_search_path(&mgr: ModuleManager, path: adad) -> khali {
+    agar path == 0 ya memory.load8(path) == 0 { chu; }
+    agar mgr.search_path_count >= MAX_SEARCH_PATHS { chu; }
+
+    /* dedup */
+    ath mut i: adad = 0;
+    yeli i < mgr.search_path_count {
+        ath ep: adad = memory.load8(mgr.search_paths + i * 8);
+        agar memory.strcmp(ep, path) == 0 { chu; }
+        i += 1;
+    }
+
+    ath dup: adad = str_dup_mod(path);
+    memory.store8(mgr.search_paths + mgr.search_path_count * 8, dup);
+    mgr.search_path_count += 1;
+}
+
+/* ================================================================
+ * get_directory — return malloc'd directory of a file path
+ * ================================================================ */
+kar get_directory(file_path: adad) -> adad {
+    ath len: adad = memory.strlen(file_path);
+    ath mut last_sep: adad = -1;
+    ath mut i: adad = 0;
+    yeli i < len {
+        ath ch: adad = memory.load8(file_path + i) as adad;
+        agar ch == 47 ya ch == 92 { last_sep = i; }
+        i += 1;
+    }
+    agar last_sep < 0 {
+        ath dot: adad = memory.malloc(2);
+        memory.store8(dot, 46);   /* '.' */
+        memory.store8(dot + 1, 0);
+        chu dot;
+    }
+    ath dir: adad = memory.malloc(last_sep + 1);
+    memory.memcpy(dir, file_path, last_sep);
+    memory.store8(dir + last_sep, 0);
+    chu dir;
+}
+
+/* ================================================================
+ * path_join — malloc'd concatenation of dir + sep + name
+ * ================================================================ */
+kar path_join(dir: adad, name: adad) -> adad {
+    ath dl: adad = memory.strlen(dir);
+    ath nl: adad = memory.strlen(name);
+    ath buf: adad = memory.malloc(dl + nl + 3);
+    memory.memcpy(buf, dir, dl);
+    memory.store8(buf + dl, 47);   /* '/' */
+    memory.memcpy(buf + dl + 1, name, nl + 1);
+    chu buf;
+}
+
+/* ================================================================
+ * file_exists — return 1 if path is a readable file
+ * ================================================================ */
+kar file_exists(path: adad) -> adad {
+    ath rc: adad = system.exists(path as lafz);
+    chu rc;
+}
+
+/* ================================================================
+ * build_search_paths — populate the search path list
+ * ================================================================ */
+kar build_search_paths(&mgr: ModuleManager, src_dir: adad, extra_stdlib: adad, bdir_cell: adad) -> khali {
+    agar src_dir != 0 { module_manager_add_search_path(&mgr, src_dir); }
+
+    /* cwd */
+    ath cwd: adad = memory.malloc(MAX_PATH_LEN);
+    memory.memset(cwd, 0, MAX_PATH_LEN);
+    ath cwd_s: lafz = system.getcwd();
+    agar (cwd_s as adad) != 0 {
+        memory.memcpy(cwd, cwd_s as adad, memory.strlen(cwd_s as adad) + 1);
+        module_manager_add_search_path(&mgr, cwd);
+        /* cwd/stdlib */
+        ath cwd_stdlib: adad = path_join(cwd, "stdlib");
+        module_manager_add_search_path(&mgr, cwd_stdlib);
+        memory.free(cwd_stdlib);
+    }
+    memory.free(cwd);
+
+    /* binary dir */
+    agar load_bdir(bdir_cell) != 0 {
+        module_manager_add_search_path(&mgr, load_bdir(bdir_cell));
+        ath bin_stdlib: adad = path_join(load_bdir(bdir_cell), "stdlib");
+        module_manager_add_search_path(&mgr, bin_stdlib);
+        memory.free(bin_stdlib);
+    }
+
+    /* --stdlib path */
+    agar extra_stdlib != 0 wa memory.load8(extra_stdlib) != 0 {
+        module_manager_add_search_path(&mgr, extra_stdlib);
+    }
+
+    /* VELOCITY_STDLIB env var */
+    ath env_stdlib: adad = system.getenv("VELOCITY_STDLIB") as adad;
+    agar env_stdlib != 0 {
+        module_manager_add_search_path(&mgr, env_stdlib);
+    }
+
+    /* system paths */
+    ath usr_local: adad = "/usr/local/lib/velocity";
+    module_manager_add_search_path(&mgr, usr_local);
+}
+
+/* ================================================================
+ * module_manager_find_module — search for <name>.vel or <name>.asm
+ * Returns malloc'd path or 0 if not found.
+ * ================================================================ */
+kar module_manager_find_module(&mgr: ModuleManager, name: adad) -> adad {
+    ath nlen: adad = memory.strlen(name);
+    ath mut i: adad = 0;
+    yeli i < mgr.search_path_count {
+        ath sp: adad = memory.load8(mgr.search_paths + i * 8);
+
+        /* try .vel */
+        ath try_vel: adad = path_join(sp, name);
+        ath vel_ext: adad = memory.malloc(nlen + 6);
+        memory.memcpy(vel_ext, name, nlen);
+        memory.memcpy(vel_ext + nlen, ".vel", 5);
+        ath try_vel2: adad = path_join(sp, vel_ext);
+        memory.free(vel_ext);
+        memory.free(try_vel);
+
+        agar file_exists(try_vel2) { chu try_vel2; }
+        memory.free(try_vel2);
+
+        /* try .asm */
+        ath asm_ext: adad = memory.malloc(nlen + 6);
+        memory.memcpy(asm_ext, name, nlen);
+        memory.memcpy(asm_ext + nlen, ".asm", 5);
+        ath try_asm: adad = path_join(sp, asm_ext);
+        memory.free(asm_ext);
+
+        agar file_exists(try_asm) { chu try_asm; }
+        memory.free(try_asm);
+
+        i += 1;
+    }
+    chu 0;
+}
+
+/* ================================================================
+ * module_manager_find_asm — search for <name>.asm only
+ * ================================================================ */
+kar module_manager_find_asm(&mgr: ModuleManager, name: adad) -> adad {
+    ath nlen: adad = memory.strlen(name);
+    ath mut i: adad = 0;
+    yeli i < mgr.search_path_count {
+        ath sp: adad = memory.load8(mgr.search_paths + i * 8);
+        ath ext: adad = memory.malloc(nlen + 6);
+        memory.memcpy(ext, name, nlen);
+        memory.memcpy(ext + nlen, ".asm", 5);
+        ath path: adad = path_join(sp, ext);
+        memory.free(ext);
+        agar file_exists(path) { chu path; }
+        memory.free(path);
+        i += 1;
+    }
+    chu 0;
+}
+
+/* ================================================================
+ * ImportInfo layout (each entry is 48 bytes / 6 fields × 8 bytes)
+ * ================================================================ */
+
+
+
+
+
+
+
+
+/* ================================================================
+ * builtin_link_flags — return linker flags for known native modules
+ * ================================================================ */
+kar builtin_link_flags(module_name: adad, is_windows: adad) -> adad {
+    /* SDL2 */
+    agar memory.strcmp(module_name, "sdl_native") == 0 ya
+         memory.strcmp(module_name, "sdl2") == 0 {
+        agar is_windows {
+            chu str_dup_mod("-lSDL2main -lSDL2");
+        } nate {
+            chu str_dup_mod("-lSDL2");
+        }
+    }
+    /* raylib */
+    agar memory.strcmp(module_name, "raylib") == 0 {
+        agar is_windows {
+            chu str_dup_mod("-lraylib -lopengl32 -lgdi32 -lwinmm");
+        } nate {
+            chu str_dup_mod("-lraylib -lGL -lm -lpthread -ldl -lrt -lX11");
+        }
+    }
+    chu 0;
+}
+
+/* ================================================================
+ * module_manager_load_module — resolve and register a module
+ * Returns 1 on success, 0 if already loaded.
+ * ================================================================ */
+kar module_manager_load_module(&mgr: ModuleManager, module_name: adad,
+                                current_file: adad, is_windows: adad,
+                                bdir_cell: adad) -> adad {
+    /* already loaded? */
+    ath mut i: adad = 0;
+    yeli i < mgr.import_count {
+        ath entry: adad = mgr.imports + i * IMP_ENTRY_SIZE;
+        ath ep:    adad = memory.load8(entry + IMP_MOD_NAME);
+        agar memory.strcmp(ep, module_name) == 0 { chu 1; }
+        i += 1;
+    }
+
+    agar mgr.import_count >= MAX_IMPORTS {
+        io.chhaap("module_manager: too many imports\n");
+        chu 0;
+    }
+
+    /* build search paths */
+    ath mut src_dir: adad = 0;
+    agar current_file != 0 { src_dir = get_directory(current_file); }
+    build_search_paths(&mgr, src_dir, mgr.stdlib_path, bdir_cell);
+    agar src_dir != 0 { memory.free(src_dir); }
+
+    /* find primary file */
+    ath primary: adad = module_manager_find_module(&mgr, module_name);
+    agar primary == 0 {
+        io.chhaap("\nerror: module '%s' not found.\n", module_name as lafz);
+        io.chhaap("  Searched:\n");
+        ath mut si: adad = 0;
+        yeli si < mgr.search_path_count {
+            ath sp: adad = memory.load8(mgr.search_paths + si * 8);
+            io.chhaap("    %s\n", sp as lafz);
+            si += 1;
+        }
+        io.chhaap("\n  Tip: make sure %s.vel or %s.asm is in the same folder\n",
+            module_name as lafz, module_name as lafz);
+        io.chhaap("  as your source file, or in a 'stdlib' subfolder next to\n");
+        io.chhaap("  the velocity binary.  You can also set VELOCITY_STDLIB.\n");
+        system.exit(1);
+        chu 0;
+    }
+
+    /* find optional .asm sidecar */
+    ath asm_path: adad = module_manager_find_asm(&mgr, module_name);
+
+    /* check extension of primary */
+    ath plen: adad = memory.strlen(primary);
+    ath mut is_asm_primary: adad = 0;
+    agar plen >= 4 {
+        ath dot: adad = memory.load8(primary + plen - 4) as adad;
+        ath e1:  adad = memory.load8(primary + plen - 3) as adad;
+        ath e2:  adad = memory.load8(primary + plen - 2) as adad;
+        ath e3:  adad = memory.load8(primary + plen - 1) as adad;
+        agar dot == 46 wa e1 == 97 wa e2 == 115 wa e3 == 109 {
+            /* ".asm" */
+            is_asm_primary = 1;
+        }
+    }
+
+    /* write entry */
+    ath entry2: adad = mgr.imports + mgr.import_count * IMP_ENTRY_SIZE;
+    memory.store8(entry2 + IMP_MOD_NAME,   str_dup_mod(module_name));
+    memory.store8(entry2 + IMP_FILE_PATH,  primary);
+    ath mut _asp: adad = 0;
+    agar asm_path != 0 { _asp = asm_path; }
+    memory.store8(entry2 + IMP_ASM_PATH, _asp);
+    memory.store8(entry2 + IMP_IS_ASM,     is_asm_primary);
+    memory.store8(entry2 + IMP_IS_STD,     0);
+
+    ath lflags: adad = builtin_link_flags(module_name, is_windows);
+    memory.store8(entry2 + IMP_LINK_FLAGS, lflags);
+
+    mgr.import_count += 1;
+    chu 1;
+}
+
+/* ================================================================
+ * module_manager_free
+ * ================================================================ */
+kar module_manager_free(&mgr: ModuleManager) -> khali {
+    ath mut i: adad = 0;
+    yeli i < mgr.search_path_count {
+        ath ep: adad = memory.load8(mgr.search_paths + i * 8);
+        agar ep != 0 { memory.free(ep); }
+        i += 1;
+    }
+    memory.free(mgr.search_paths);
+
+    i = 0;
+    yeli i < mgr.import_count {
+        ath entry: adad = mgr.imports + i * IMP_ENTRY_SIZE;
+        ath n:  adad = memory.load8(entry + IMP_MOD_NAME);
+        ath fp: adad = memory.load8(entry + IMP_FILE_PATH);
+        ath ap: adad = memory.load8(entry + IMP_ASM_PATH);
+        ath lf: adad = memory.load8(entry + IMP_LINK_FLAGS);
+        agar n  != 0 { memory.free(n);  }
+        agar fp != 0 { memory.free(fp); }
+        agar ap != 0 { memory.free(ap); }
+        agar lf != 0 { memory.free(lf); }
+        i += 1;
+    }
+    memory.free(mgr.imports);
+    agar mgr.stdlib_path != 0 { memory.free(mgr.stdlib_path); }
+}

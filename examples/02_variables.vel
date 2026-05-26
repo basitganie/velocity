@@ -1,0 +1,58 @@
+/* ============================================================
+   02_variables.vel — Variables, Types, and Constants
+   Run: ./vel examples/02_variables.vel -o /tmp/vars && /tmp/vars
+   ============================================================
+
+   Types:
+     adad     — 64-bit signed integer
+     ashari   — 64-bit float
+     lafz     — string literal
+     bool     — boolean  (poz = true, apuz = false)
+     khali    — void (return type only)
+     uadad    — unsigned 64-bit integer
+     uadad8   — unsigned byte
+   ============================================================ */
+
+anaw io;
+
+saabit MAX_SIZE  = 256;
+saabit VERSION   = 3;
+saabit PI_APPROX = 3;
+
+kar main() -> adad {
+    /* ---- immutable variables (ath) ---- */
+    ath age    = 25;
+    ath height = 5.9;
+    ath name   = "Ahmad";
+    ath alive  = poz;
+
+    io.chhaap("name   = %s\n", name);
+    io.chhaap("age    = %d\n", age);
+    io.chhaap("height = %f\n", height);
+    io.chhaap("alive  = %d\n", alive);
+
+    /* ---- mutable variables (ath mut) ---- */
+    ath mut score = 0;
+    score = 100;
+    score += 50;
+    score -= 10;
+    io.chhaap("score  = %d\n", score);
+
+    /* ---- explicit type annotations ---- */
+    ath x: adad   = 42;
+    ath y: ashari = 3.14;
+    ath s: lafz   = "salam";
+    ath b: bool   = apuz;
+
+    io.chhaap("x=%d  y=%f  s=%s  b=%d\n", x, y, s, b);
+
+    /* ---- compile-time constants (saabit) ---- */
+    io.chhaap("MAX_SIZE = %d\n", MAX_SIZE);
+    io.chhaap("VERSION  = %d\n", VERSION);
+
+    /* ---- integer casting ---- */
+    ath pi_int: adad = 3.14159;
+    io.chhaap("3.14 as adad = %d\n", pi_int);
+
+    chu 0;
+}

@@ -1,0 +1,81 @@
+anaw io;
+anaw lafz;
+
+# ============================================================
+# Test 1: lafz.format basic
+# expected: lafz: Hello 42
+# ============================================================
+kar test_format() -> khali {
+    ath s: lafz = lafz.format("Hello %d", 42);
+    io.debug(s);
+}
+
+# ============================================================
+# Test 2: lafz as [harf] cast
+# expected: no TypeError
+# ============================================================
+kar test_lafz_cast() -> khali {
+    ath s: lafz = lafz.format("Hello %d", 42);
+    ath b: [harf] = s as [harf];
+    io.debug(b);
+}
+
+# ============================================================
+# Test 3: io.write with [harf] literal
+# expected: writes "Hello" to fd
+# ============================================================
+kar test_write_literal() -> khali {
+    ath fd = io.open("tests/write_test.txt", 1);
+    ath buf: [harf] = "Hello";
+    io.write(fd, buf, 5);
+    io.close(fd);
+    io.chhaap("test_write_literal: OK\n");
+}
+
+# ============================================================
+# Test 4: io.write with lafz.format result
+# expected: no TypeError
+# ============================================================
+kar test_write_format() -> khali {
+    ath fd = io.open("tests/write_test2.txt", 1);
+    ath header: lafz = lafz.format("P6\n%d %d\n255\n", 200, 200);
+    ath hlen = len(header);
+    ath buf: [harf] = header as [harf];
+    io.write(fd, buf, hlen);
+    io.close(fd);
+    io.chhaap("test_write_format: OK\n");
+}
+
+# ============================================================
+# Test 5: ath assignment from function call (the compiler bug)
+# expected: adad: 15
+# if it prints adad: 0 or crashes -> compiler bug still exists
+# ============================================================
+kar test_ath_assign() -> khali {
+    ath s: lafz = lafz.format("P6\n%d %d\n255\n", 200, 200);
+    ath n = len(s);
+    io.debug(n);
+}
+
+# ============================================================
+# Test 6: fputc buffering + close auto-flush
+# expected: file contains 3 bytes: 0x41 0x42 0x43 (ABC)
+# ============================================================
+kar test_fputc_flush() -> khali {
+    ath fd = io.open("tests/fputc_test.bin", 1);
+    io.fputc(fd, 65);
+    io.fputc(fd, 66);
+    io.fputc(fd, 67);
+    io.close(fd);
+    io.chhaap("test_fputc_flush: OK\n");
+}
+
+kar main() -> adad {
+    test_format();
+    test_lafz_cast();
+    test_write_literal();
+    test_write_format();
+    test_ath_assign();
+    test_fputc_flush();
+    chu 0;
+}

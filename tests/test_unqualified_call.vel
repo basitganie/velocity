@@ -1,0 +1,10 @@
+/* Test: anaw mod::func; selective import → unqualified function call */
+anaw io::chhaap;
+anaw math::iabs;
+
+kar main() -> adad {
+    /* unqualified call: chhaap resolves to io__chhaap */
+    chhaap("selective-import unqualified: %d\n", iabs(-42));
+    chhaap("math iabs positive: %d\n", iabs(7));
+    chu 0;
+}

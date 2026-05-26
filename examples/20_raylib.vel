@@ -1,0 +1,101 @@
+/* ============================================================
+   20_raylib.vel — RayLib: Bouncing Ball Demo
+   ============================================================
+
+   HOW TO RUN (requires RayLib installed):
+
+     Linux:
+       ./vel examples/20_raylib.vel -o /tmp/rayball -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
+       /tmp/rayball
+
+     Or let the module handle linking automatically:
+       ./vel examples/20_raylib.vel -o /tmp/rayball
+       /tmp/rayball
+
+   Install RayLib:
+     Ubuntu/Debian : sudo apt install libraylib-dev
+     Arch          : sudo pacman -S raylib
+     From source   : https://github.com/raysan5/raylib
+
+   Controls:
+     SPACE — toggle pause
+     R     — reset ball
+     ESC   — quit
+   ============================================================ */
+
+anaw raylib;
+anaw io;
+anaw lafz;
+
+saabit SCREEN_W = 900;
+saabit SCREEN_H = 600;
+saabit BALL_R   = 20;
+
+kar main() -> adad {
+    raylib.init_window(SCREEN_W, SCREEN_H, "Velocity — Bouncing Ball", FLAG_FULLSCREEN_MODE);
+    raylib.set_target_fps(60);
+
+    ath fd = io.open("/tmp/coords.txt", 2);
+
+    /* ball state */
+    ath mut bx: ashari = 450.0;
+    ath mut _by: ashari = 300.0;
+    ath mut vx: ashari = 4.0;
+    ath mut vy: ashari = 3.0;
+    ath mut paused = apuz;
+
+    yeli na raylib.window_should_close() {
+        /* ---- input ---- */
+        agar raylib.is_key_pressed(KEY_SPACE) {
+            paused = na paused;
+        }
+        agar raylib.is_key_pressed(KEY_A){io.chhaapln("Key Detected - A");}
+        agar raylib.is_key_pressed(KEY_R) {
+            bx = 400.0;
+            _by = 225.0;
+            vx = 4.0;
+            vy = 3.0;
+        }
+
+        /* ---- update ---- */
+        agar na paused {
+            bx = bx + vx;
+            _by = _by + vy;
+
+            /* bounce off walls */
+            agar bx < BALL_R ya bx > SCREEN_W - BALL_R {
+                vx = 0.0 - vx;
+            }
+            agar _by < BALL_R ya _by > SCREEN_H - BALL_R {
+                vy = 0.0 - vy;
+            }
+        }
+
+        /* ---- draw ---- */
+        raylib.begin_drawing();
+        raylib.clear_background(raylib.color_black());
+
+        /* draw ball */
+        raylib.draw_circle(bx, _by, BALL_R, raylib.color_red());
+
+        /* draw border */
+        raylib.draw_rectangle_lines(0, 0, SCREEN_W, SCREEN_H, raylib.color_white());
+
+        /* HUD */
+        agar paused {
+            raylib.draw_text("PAUSED SPACE to resume", 280, 210, 20, raylib.color_yellow());
+        }
+        raylib.draw_text("SPACE=pause  R=reset  ESC=quit", 10, 10, 16, raylib.color_gray());
+
+        ath fps_val = raylib.get_fps();
+        io.chhaap("fps=%d  bx=%f  _by=%f\r", fps_val, bx, _by);
+
+        #ath ball_cords: [harf] = lafz.format("Coords(%f, %f)", bx, _by);
+        #io.write(fd, ball_cords, len(ball_cords));
+
+        raylib.end_drawing();
+    }
+
+    raylib.close_window();
+    chu 0;
+}

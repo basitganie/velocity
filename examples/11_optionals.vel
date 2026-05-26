@@ -1,0 +1,91 @@
+/* ============================================================
+   11_optionals.vel — Optional Types
+   Run: ./vel examples/11_optionals.vel -o /tmp/opt && /tmp/opt
+   ============================================================
+
+   Syntax:
+     ath x: adad?   = 42;     — some value
+     ath y: adad?   = null;   — no value
+     x ?? default              — unwrap or use default
+     x.is_some()               — 1 if has value
+     x.is_none()               — 1 if null
+     x.unwrap_or(default)      — value or default
+
+   Works for: adad, ashari, bool, lafz, structs
+   ============================================================ */
+
+anaw io;
+
+bina Noktah { x: adad, y: adad, }
+
+/* ---- function returning an optional ---- */
+kar safe_div(a: adad, b: adad) -> adad? {
+    agar b == 0 { chu null; }
+    chu a / b;
+}
+
+kar find_first(arr: [adad], target: adad) -> adad? {
+    ath mut i = 0;
+    yeli i < len(arr) {
+        agar arr[i] == target { chu i; }
+        i += 1;
+    }
+    chu null;
+}
+
+kar main() -> adad {
+    /* ---- adad optional ---- */
+    ath x: adad? = 42;
+    ath y: adad? = null;
+
+    io.chhaap("x ?? 99 = %d\n", x ?? 99);    /* 42 */
+    io.chhaap("y ?? 99 = %d\n", y ?? 99);    /* 99 */
+
+    io.chhaap("x.is_some() = %d\n", x.is_some());   /* 1 */
+    io.chhaap("y.is_none() = %d\n", y.is_none());   /* 1 */
+    io.chhaap("x.unwrap_or(0) = %d\n", x.unwrap_or(0));  /* 42 */
+    io.chhaap("y.unwrap_or(7) = %d\n", y.unwrap_or(7));  /* 7  */
+
+    /* ---- ashari optional ---- */
+    ath f: ashari? = 3.14;
+    ath g: ashari? = null;
+    io.chhaap("f ?? 0.0 = %f\n", f ?? 0.0);
+    io.chhaap("g ?? 0.0 = %f\n", g ?? 0.0);
+
+    /* ---- bool optional ---- */
+    ath pb: bool? = poz;
+    ath nb: bool? = null;
+    agar (pb ?? apuz) {
+        io.chhaap("pb is true\n");
+    }
+    agar (nb ?? poz) {
+        io.chhaap("nb defaulted to true\n");
+    }
+
+    /* ---- lafz optional ---- */
+    ath ps: lafz? = "salam";
+    ath ns: lafz? = null;
+    io.chhaap("ps = %s\n", ps ?? "nahi");   /* salam */
+    io.chhaap("ns = %s\n", ns ?? "nahi");   /* nahi  */
+
+    /* ---- struct optional ---- */
+    ath sp: Noktah? = Noktah { x: 3, y: 7 };
+    ath np: Noktah? = null;
+    io.chhaap("sp.is_some() = %d\n", sp.is_some());
+    io.chhaap("np.is_none() = %d\n", np.is_none());
+
+    /* ---- safe_div ---- */
+    ath r1: adad? = safe_div(10, 2);
+    ath r2: adad? = safe_div(10, 0);
+    io.chhaap("10/2 = %d\n", r1 ?? -1);   /* 5  */
+    io.chhaap("10/0 = %d\n", r2 ?? -1);   /* -1 */
+
+    /* ---- find_first ---- */
+    ath arr: [adad] = [3, 7, 1, 9, 4];
+    ath idx1: adad? = find_first(arr, 9);
+    ath idx2: adad? = find_first(arr, 99);
+    io.chhaap("found 9  at %d\n", idx1 ?? -1);   /* 3  */
+    io.chhaap("found 99 at %d\n", idx2 ?? -1);   /* -1 */
+
+    chu 0;
+}

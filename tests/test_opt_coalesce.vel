@@ -1,0 +1,41 @@
+anaw io;
+
+bina Noktah { x: adad, y: adad, }
+
+kar main() -> khali {
+    /* adad? coalescing */
+    ath x: adad? = 42;
+    ath y: adad? = null;
+    io.chhaapln(x ?? 99);          /* 42 */
+    io.chhaapln(y ?? 99);          /* 99 */
+
+    /* is_some / is_none */
+    io.chhaapln(x.is_some());      /* 1 */
+    io.chhaapln(x.is_none());      /* 0 */
+    io.chhaapln(y.is_some());      /* 0 */
+    io.chhaapln(y.is_none());      /* 1 */
+
+    /* unwrap_or */
+    io.chhaapln(x.unwrap_or(7));   /* 42 */
+    io.chhaapln(y.unwrap_or(7));   /* 7  */
+
+    /* bool? coalescing */
+    ath pb: bool? = poz;
+    ath nb: bool? = null;
+    agar (pb ?? apuz) { io.chhaapln(1); } nate { io.chhaapln(0); }      /* 1 */
+    agar (nb ?? poz)  { io.chhaapln(1); } nate { io.chhaapln(0); }      /* 1 */
+
+    /* lafz? coalescing */
+    ath ps: lafz? = "salam";
+    ath ns: lafz? = null;
+    io.chhaapln(ps ?? "nahi");     /* salam */
+    io.chhaapln(ns ?? "nahi");     /* nahi  */
+
+    /* Noktah? — is_some / is_none on struct optional */
+    ath sp: Noktah? = Noktah{ x: 3, y: 7 };
+    ath np: Noktah? = null;
+    io.chhaapln(sp.is_some());     /* 1 */
+    io.chhaapln(sp.is_none());     /* 0 */
+    io.chhaapln(np.is_some());     /* 0 */
+    io.chhaapln(np.is_none());     /* 1 */
+}

@@ -1,0 +1,52 @@
+/* test_mut_self.vel — mut self, pointer ops inside amal */
+
+bina Counter {
+    n: adad,
+}
+
+amal Counter {
+    kar hadsa(mut self) -> khali {
+        self.n = self.n + 1;
+    }
+    kar gat(self) -> adad {
+        chu self.n;
+    }
+    kar riset(mut self) -> khali {
+        self.n = 0;
+    }
+}
+
+bina Box {
+    val: adad,
+}
+
+amal Box {
+    kar read_via_ptr(self) -> adad {
+        ath p = &self.val;
+        ath v = *p;
+        chu v;
+    }
+    kar write_via_ptr(mut self, n: adad) -> khali {
+        ath p = &self.val;
+        *p = n;
+    }
+}
+
+kar main() -> adad {
+    /* mut self mutation */
+    ath mut c = Counter { n: 0 };
+    c.hadsa();
+    c.hadsa();
+    c.hadsa();
+    agar c.gat() != 3 { chu 1; }
+    c.riset();
+    agar c.gat() != 0 { chu 2; }
+
+    /* pointer ops inside amal */
+    ath mut bx = Box { val: 7 };
+    agar bx.read_via_ptr() != 7 { chu 3; }
+    bx.write_via_ptr(99);
+    agar bx.read_via_ptr() != 99 { chu 4; }
+
+    chu 0;
+}

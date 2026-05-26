@@ -1,0 +1,17 @@
+anaw io;
+
+bina Point {
+    x: ashari,
+    y: ashari,
+}
+
+kar make_point(a: ashari, b: ashari) -> Point {
+    ath p = Point { x: a, y: b };
+    chu p; /* return a struct variable */
+}
+
+kar main() -> adad {
+    ath q = make_point(7.2, 9.7);
+    io.chhaap("(%f, %f)\n", q.x, q.y);
+    chu 0;
+}

@@ -1,0 +1,92 @@
+/* ============================================================
+   13_function_pointers.vel — Function Pointers + Higher-Order
+   Run: ./vel examples/13_function_pointers.vel -o /tmp/fp && /tmp/fp
+   ============================================================
+
+   Syntax:
+     ath fn: kar(adad) -> adad = &my_func;
+     fn(arg)                    — call through pointer
+     kar apply(f: kar(adad)->adad, x: adad) -> adad { chu f(x); }
+   ============================================================ */
+
+anaw io;
+
+kar double_it(x: adad) -> adad  { chu x * 2; }
+kar triple_it(x: adad) -> adad  { chu x * 3; }
+kar negate(x: adad)    -> adad  { chu 0 - x; }
+kar square(x: adad)    -> adad  { chu x * x; }
+
+kar add1(x: adad) -> adad { chu x + 1; }
+kar sub1(x: adad) -> adad { chu x - 1; }
+
+/* ---- higher-order: apply a function ---- */
+kar apply(f: kar(adad) -> adad, x: adad) -> adad {
+    chu f(x);
+}
+
+/* ---- compose two functions ---- */
+kar compose(f: kar(adad) -> adad, g: kar(adad) -> adad, x: adad) -> adad {
+    chu f(g(x));
+}
+
+/* ---- reduce / fold ---- */
+kar reduce(arr: [adad], f: kar(adad, adad) -> adad, init: adad) -> adad {
+    ath mut acc = init;
+    ath mut i = 0;
+    yeli i < len(arr) {
+        acc = f(acc, arr[i]);
+        i += 1;
+    }
+    chu acc;
+}
+
+kar add_pair(a: adad, b: adad) -> adad { chu a + b; }
+kar mul_pair(a: adad, b: adad) -> adad { chu a * b; }
+
+kar main() -> adad {
+    /* ---- store and call ---- */
+    ath mut fn: kar(adad) -> adad = &double_it;
+    io.chhaap("double(5) = %d\n", fn(5));
+
+    fn = &triple_it;
+    io.chhaap("triple(5) = %d\n", fn(5));
+
+    fn = &square;
+    io.chhaap("square(5) = %d\n", fn(5));
+
+    /* ---- pass as argument ---- */
+    io.chhaap("apply(negate, 42) = %d\n", apply(&negate, 42));
+    io.chhaap("apply(double, 7)  = %d\n", apply(&double_it, 7));
+
+    /* ---- compose: f(g(x)) ---- */
+    io.chhaap("square(double(3)) = %d\n", compose(&square, &double_it, 3));  /* 36 */
+    io.chhaap("double(square(3)) = %d\n", compose(&double_it, &square, 3));  /* 18 */
+
+    /* ---- map ---- */
+    ath nums: [adad] = [1, 2, 3, 4, 5];
+    ath doubled = map(nums, |x| x * 2);
+    io.chhaap("doubled: ");
+    io.printArr(doubled);
+
+    ath squares = map(nums, |x| x * x);
+    io.chhaap("squares: ");
+    io.printArr(squares);
+
+    /* ---- reduce ---- */
+    ath data: [adad] = [1, 2, 3, 4, 5];
+    io.chhaap("sum     = %d\n", reduce(data, &add_pair, 0));   /* 15 */
+    io.chhaap("product = %d\n", reduce(data, &mul_pair, 1));   /* 120 */
+
+    /* ---- dispatch table (array of function pointers) ---- */
+    ath ops: [kar(adad) -> adad] = [&double_it, &triple_it, &square, &negate];
+    ath mut i = 0;
+    yeli i < 4 {
+        /* The parser does not support calling the result of an index expression like ops[i](6).
+           Assign to a function pointer variable first, then call it. */
+        ath fn2: kar(adad) -> adad = ops[i];
+        io.chhaap("ops[%d](6) = %d\n", i, fn2(6));
+        i += 1;
+    }
+
+    chu 0;
+}

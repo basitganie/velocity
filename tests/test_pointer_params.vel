@@ -1,0 +1,38 @@
+anaw io;
+
+/* Test: pointer/reference parameter semantics
+   &arg: type in function signature accepts both:
+   - TYPE_PTR variables (passed as-is)
+   - &var expressions (take address on the spot)
+*/
+
+kar increment(&val: adad) -> khali {
+    *val = *val + 1;
+}
+
+kar swap(&a: adad, &b: adad) -> khali {
+    ath tmp: adad = *a;
+    *a = *b;
+    *b = tmp;
+}
+
+kar main() -> adad {
+    ath mut x: adad = 10;
+    ath mut y: adad = 20;
+
+    /* Pass &x directly */
+    increment(&x);
+    io.print(x);        /* expected: 11 */
+
+    /* Pass pointer variable */
+    ath *px = &x;
+    increment(px);
+    io.print(x);        /* expected: 12 */
+
+    /* Swap via refs */
+    swap(&x, &y);
+    io.print(x);        /* expected: 20 */
+    io.print(y);        /* expected: 12 */
+
+    chu 0;
+}

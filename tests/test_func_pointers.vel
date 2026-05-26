@@ -1,0 +1,60 @@
+anaw io;
+
+/* Test: function pointer types, call-through, passing as args, dispatch table */
+
+kar double_it(x: adad) -> adad {
+    chu x * 2;
+}
+
+kar triple_it(x: adad) -> adad {
+    chu x * 3;
+}
+
+kar negate(x: adad) -> adad {
+    chu 0 - x;
+}
+
+/* Higher-order function: takes a function pointer and applies it */
+kar apply(f: kar(adad) -> adad, x: adad) -> adad {
+    chu f(x);
+}
+
+/* Takes two function pointers, calls both */
+kar apply_both(f: kar(adad) -> adad, g: kar(adad) -> adad, x: adad) -> adad {
+    chu f(g(x));
+}
+
+kar main() -> adad {
+    /* Basic function pointer declaration and call */
+    ath mut fn: kar(adad) -> adad = &double_it;
+    ath r1: adad = fn(5);
+    io.print(r1);     /* 10 */
+
+    /* Reassign to different function */
+    fn = &triple_it;
+    ath r2: adad = fn(5);
+    io.print(r2);     /* 15 */
+
+    /* Pass function pointer as argument */
+    ath r3: adad = apply(&double_it, 7);
+    io.print(r3);     /* 14 */
+
+    ath r4: adad = apply(&negate, 42);
+    io.print(r4);     /* -42 */
+
+    /* Pass variable holding function pointer */
+    ath f2: kar(adad) -> adad = &triple_it;
+    ath r5: adad = apply(f2, 4);
+    io.print(r5);     /* 12 */
+
+    /* Two function pointers combined */
+    ath r6: adad = apply_both(&double_it, &triple_it, 3);
+    io.print(r6);     /* 6 + 9 = 15 */
+
+    /* Function pointer in a void context */
+    ath action: kar(adad) -> adad = &negate;
+    ath r7: adad = action(100);
+    io.print(r7);     /* -100 */
+
+    chu 0;
+}

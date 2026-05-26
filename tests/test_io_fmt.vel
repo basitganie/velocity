@@ -1,0 +1,19 @@
+anaw io;
+
+kar main() -> adad {
+    # %o octal
+    io.chhaap("255 octal = %o\n", 255);
+    io.chhaap("8   octal = %o\n", 8);
+    io.chhaap("0   octal = %o\n", 0);
+    io.chhaap("64  octal = %o\n", 64);
+
+    # %l prefix (long) - should work identically to %d/%u/%x
+    ath big: adad = 1234567890;
+    io.chhaap("long      = %ld\n", big);
+    io.chhaap("long long = %lld\n", big);
+    io.chhaap("ulong     = %lu\n", 42);
+    io.chhaap("lhex      = %lx\n", 255);
+    io.chhaap("loct      = %lo\n", 64);
+
+    chu 0;
+}

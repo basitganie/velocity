@@ -1,0 +1,14 @@
+/*
+ * این ایک کثیر خطی تبصرہ ہے
+ * Multi-line comment test for Velocity
+ */
+anaw io;
+
+/* block at start of statement */ kar main() -> adad {
+    /* nested description:
+       prints the number 42 */
+    ath x: adad = /* inline block comment */ 42;
+    io.print(x);
+    /* another block */ io.println("done");  /* trailing */
+    chu 0;
+}

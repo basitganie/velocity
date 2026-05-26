@@ -1,0 +1,55 @@
+anaw io;
+bina Noktah {
+    x: adad,
+    y: adad,
+}
+
+amal Noktah {
+    kar area(self) -> adad {
+        chu self.x * self.y;
+    }
+
+    kar perimeter(self) -> adad {
+        chu 2 * (self.x + self.y);
+    }
+
+    kar scale(self, factor: adad) -> adad {
+        chu self.x * self.y * factor;
+    }
+}
+
+bina Daire {
+    r: adad,
+}
+
+amal Daire {
+    kar diameter(self) -> adad {
+        chu self.r * 2;
+    }
+
+    kar translate(self, dx: adad, dy: adad) -> adad {
+        chu self.r + dx + dy;
+    }
+}
+
+kar main() -> adad {
+    io.chhaap("Start\n");
+    ath p = Noktah { x: 4, y: 5 };
+    ath a = p.area();
+    ath per = p.perimeter();
+    ath sc = p.scale(3);
+
+    ath d = Daire { r: 7 };
+    ath diam = d.diameter();
+    ath tr = d.translate(1, 2);
+
+    /* expected: area=20, perimeter=18, scale=60, diam=14, tr=10 */
+    agar a != 20 { chu 1; }
+    agar per != 18 { chu 2; }
+    agar sc != 60 { chu 3; }
+    agar diam != 14 { chu 4; }
+    agar tr != 10 { chu 5; }
+    io.chhaap("%d, %d, %d, %d, %d, \n", a, per, sc, diam, tr);
+    io.chhaap("Done\n");
+    chu 0;
+}

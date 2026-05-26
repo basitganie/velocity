@@ -1,0 +1,54 @@
+/* Test: raylib color helpers — no display, pure arithmetic via codegen */
+anaw raylib;
+anaw io;
+
+kar main() -> adad {
+    /* color_rgba packs RGBA as adad */
+    ath red:  adad = color_rgba(255, 0, 0, 255);
+    ath grn:  adad = color_rgba(0, 255, 0, 255);
+    ath blu:  adad = color_rgba(0, 0, 255, 255);
+    ath semi: adad = color_rgba(128, 64, 32, 128);
+
+    /* preset colors */
+    ath c_blk:  adad = color_black();
+    ath c_wht:  adad = color_white();
+    ath c_red:  adad = color_red();
+    ath c_grn:  adad = color_green();
+    ath c_blu:  adad = color_blue();
+    ath c_ylw:  adad = color_yellow();
+    ath c_org:  adad = color_orange();
+    ath c_prp:  adad = color_purple();
+    ath c_mag:  adad = color_magenta();
+    ath c_gry:  adad = color_gray();
+    ath c_dgr:  adad = color_darkgray();
+    ath c_lgr:  adad = color_lightgray();
+    ath c_sky:  adad = color_skyblue();
+    ath c_lim:  adad = color_lime();
+    ath c_gld:  adad = color_gold();
+    ath c_pnk:  adad = color_pink();
+    ath c_mrn:  adad = color_maroon();
+    ath c_bge:  adad = color_beige();
+    ath c_brn:  adad = color_brown();
+    ath c_dbr:  adad = color_darkbrown();
+    ath c_dbl:  adad = color_darkblue();
+    ath c_dgrn: adad = color_darkgreen();
+    ath c_dpr:  adad = color_darkpurple();
+    ath c_vio:  adad = color_violet();
+    ath c_tra:  adad = color_transparent();
+
+    /* basic sanity: transparent should be 0 */
+    agar c_tra == 0 {
+        io.println("color_transparent=0 OK");
+    }
+
+    /* white should be 0xFFFFFFFF */
+    agar c_wht == 0xFFFFFFFF {
+        io.println("color_white=0xFFFFFFFF OK");
+    }
+
+    io.print(red);
+    io.print(grn);
+    io.print(blu);
+    io.println("raylib color API OK");
+    chu 0;
+}

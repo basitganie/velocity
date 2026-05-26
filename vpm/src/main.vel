@@ -1,0 +1,533 @@
+anaw io;
+anaw system;
+anaw lafz;
+anaw time;
+
+# =========================================
+# Velocity Package Manager (vpm)
+# with integrated TOML parser
+# =========================================
+#
+# Commands:
+#   vpm new <project>
+#   vpm build
+#   vpm run
+#   vpm clean
+#   vpm check
+#   vpm init
+#   vpm fmt
+#   vpm test
+#   vpm version
+#   vpm help
+#
+# Project Layout:
+#   myapp/
+#       src/main.vel
+#       build/
+#       vpm.toml
+# =========================================
+
+# =========================================
+# TOML PARSER
+# =========================================
+
+bina Manifest {
+    name:    [harf];
+    version: [harf];
+    edition: [harf];
+    output:  [harf];
+}
+
+bina TomlParser {
+    src:     lafz;
+    pos:     adad;
+    len:     adad;
+    section: adad;
+}
+
+saabit SEC_NONE    = 0;
+saabit SEC_PACKAGE = 1;
+saabit SEC_BUILD   = 2;
+
+kar is_space(ch: adad) -> adad {
+    agar ch == 32 { chu poz; }
+    agar ch == 9  { chu poz; }
+    agar ch == 13 { chu poz; }
+    chu apuz;
+}
+
+kar is_ident_char(ch: adad) -> adad {
+    agar ch >= 97  wa ch <= 122 { chu poz; }
+    agar ch >= 65  wa ch <= 90  { chu poz; }
+    agar ch >= 48  wa ch <= 57  { chu poz; }
+    agar ch == 95  { chu poz; }
+    agar ch == 45  { chu poz; }
+    chu apuz;
+}
+
+kar tp_eof(&p: TomlParser) -> adad {
+    chu p.pos >= p.len;
+}
+
+kar tp_ch(&p: TomlParser) -> adad {
+    agar tp_eof(&p) { chu 0; }
+    chu lafz.char_at(p.src, p.pos);
+}
+
+kar tp_adv(&p: TomlParser) -> khali {
+    p.pos = p.pos + 1;
+}
+
+kar tp_skip_space(&p: TomlParser) -> khali {
+    yeli !tp_eof(&p) wa is_space(tp_ch(&p)) {
+        tp_adv(&p);
+    }
+}
+
+kar tp_skip_line(&p: TomlParser) -> khali {
+    yeli !tp_eof(&p) wa tp_ch(&p) != 10 {
+        tp_adv(&p);
+    }
+}
+
+kar match_word(src: lafz, pos: adad, word: lafz, wlen: adad) -> adad {
+    ath mut i = 0;
+    yeli i < wlen {
+        ath sc = lafz.char_at(src, pos + i);
+        ath wc = lafz.char_at(word, i);
+        agar sc != wc { chu apuz; }
+        i = i + 1;
+    }
+    ath next = lafz.char_at(src, pos + wlen);
+    agar is_ident_char(next) { chu apuz; }
+    chu poz;
+}
+
+kar read_into_buf(
+    &p:   TomlParser,
+    buf:  [harf],
+    bmax: adad
+) -> khali {
+    agar tp_ch(&p) != 34 { chu; }
+    tp_adv(&p);
+    ath mut i = 0;
+    ath mut going = poz;
+    yeli going {
+        ath c = lafz.char_at(p.src, p.pos);
+        agar c == 34 { going = apuz; }
+        agar c == 0  { going = apuz; }
+        agar going wa i < bmax - 1 {
+            buf[i] = c;
+            i = i + 1;
+            p.pos = p.pos + 1;
+        }
+        agar going wa i >= bmax - 1 { going = apuz; }
+    }
+    buf[i] = 0;
+    agar !tp_eof(&p) { tp_adv(&p); }
+}
+
+kar parse_manifest(src: lafz, &m: Manifest) -> khali {
+
+    ath mut p = TomlParser{ src: "", pos: 0, len: 0, section: 0 };
+    p.src     = src;
+    p.pos     = 0;
+    p.len     = len(src);
+    p.section = SEC_NONE;
+
+    yeli !tp_eof(&p) {
+
+        tp_skip_space(&p);
+
+        agar tp_ch(&p) == 10 { tp_adv(&p); }
+        agar tp_ch(&p) == 35 { tp_skip_line(&p); }
+
+        /* section */
+        agar tp_ch(&p) == 91 {
+            tp_adv(&p);
+            tp_skip_space(&p);
+            ath sp = p.pos;
+            agar match_word(p.src, sp, "package", 7) { p.section = SEC_PACKAGE; }
+            agar match_word(p.src, sp, "build",   5) { p.section = SEC_BUILD;   }
+            ath mut g1 = poz;
+            yeli g1 {
+                ath c1 = lafz.char_at(p.src, p.pos);
+                ath mut v1 = 0;
+                agar c1 >= 97 wa c1 <= 122 { v1 = 1; }
+                agar c1 >= 65 wa c1 <= 90  { v1 = 1; }
+                agar c1 >= 48 wa c1 <= 57  { v1 = 1; }
+                agar c1 == 95 { v1 = 1; }
+                agar c1 == 45 { v1 = 1; }
+                agar v1 == 1  { p.pos = p.pos + 1; }
+                agar v1 == 0  { g1 = apuz; }
+            }
+            tp_skip_space(&p);
+            agar tp_ch(&p) == 93 { tp_adv(&p); }
+        }
+
+        /* key = "value" */
+        agar is_ident_char(tp_ch(&p)) {
+            ath kstart = p.pos;
+            ath mut g2 = poz;
+            yeli g2 {
+                ath c2 = lafz.char_at(p.src, p.pos);
+                ath mut v2 = 0;
+                agar c2 >= 97 wa c2 <= 122 { v2 = 1; }
+                agar c2 >= 65 wa c2 <= 90  { v2 = 1; }
+                agar c2 >= 48 wa c2 <= 57  { v2 = 1; }
+                agar c2 == 95 { v2 = 1; }
+                agar c2 == 45 { v2 = 1; }
+                agar v2 == 1  { p.pos = p.pos + 1; }
+                agar v2 == 0  { g2 = apuz; }
+            }
+
+            tp_skip_space(&p);
+
+            agar tp_ch(&p) == 61 {
+                tp_adv(&p);
+                tp_skip_space(&p);
+
+                agar p.section == SEC_PACKAGE {
+                    agar match_word(p.src, kstart, "name",    4) {
+                        read_into_buf(&p, m.name,    64);
+                    }
+                    agar match_word(p.src, kstart, "version", 7) {
+                        read_into_buf(&p, m.version, 64);
+                    }
+                    agar match_word(p.src, kstart, "edition", 7) {
+                        read_into_buf(&p, m.edition, 64);
+                    }
+                }
+                agar p.section == SEC_BUILD {
+                    agar match_word(p.src, kstart, "output",  6) {
+                        read_into_buf(&p, m.output,  128);
+                    }
+                }
+            }
+
+            tp_skip_line(&p);
+        }
+
+        agar !tp_eof(&p) wa tp_ch(&p) == 10 { tp_adv(&p); }
+    }
+}
+
+/* load vpm.toml into a Manifest, returns poz on success */
+kar load_manifest(
+    &m:         Manifest,
+    buf_name:   [harf],
+    buf_ver:    [harf],
+    buf_ed:     [harf],
+    buf_out:    [harf]
+) -> adad {
+
+    agar !io.file_exists("vpm.toml") {
+        io.chhaap("error: vpm.toml not found\n");
+        chu apuz;
+    }
+
+    ath src = io.file_read("vpm.toml");
+
+    m.name    = buf_name;
+    m.version = buf_ver;
+    m.edition = buf_ed;
+    m.output  = buf_out;
+
+    parse_manifest(src, &m);
+
+    chu poz;
+}
+
+# =========================================
+# HELP
+# =========================================
+
+kar usage() -> khali {
+    io.chhaap("Velocity Package Manager v0.0.2\n\n");
+    io.chhaap("Usage:\n");
+    io.chhaap("  vpm <command>\n\n");
+    io.chhaap("Commands:\n");
+    io.chhaap("  new <name>      Create new project\n");
+    io.chhaap("  init            Init project in current dir\n");
+    io.chhaap("  build           Build current project\n");
+    io.chhaap("  run             Build and run current project\n");
+    io.chhaap("  clean           Remove build artifacts\n");
+    io.chhaap("  check           Syntax-check project\n");
+    io.chhaap("  fmt             Format source files\n");
+    io.chhaap("  test            Run tests\n");
+    io.chhaap("  version         Show version\n");
+    io.chhaap("  help            Show this help\n");
+}
+
+# =========================================
+# UTILS
+# =========================================
+
+kar path_exists(path: lafz) -> adad {
+    ath cmd = lafz.concat("test -e ", path);
+    chu system.run(cmd) == 0;
+}
+
+kar mkdir(path: lafz) -> adad {
+    ath cmd = lafz.concat("mkdir -p ", path);
+    chu system.run(cmd);
+}
+
+kar remove_dir(path: lafz) -> adad {
+    ath cmd = lafz.concat("rm -rf ", path);
+    chu system.run(cmd);
+}
+
+# =========================================
+# PROJECT FILES
+# =========================================
+
+kar create_main_file(path: lafz) -> khali {
+    ath code =
+"anaw io;\n\
+\n\
+kar main() -> adad {\n\
+    io.chhaap(\"Hello from Velocity!\\n\");\n\
+    chu 0;\n\
+}\n";
+    io.file_write(path, code);
+}
+
+kar create_vpm_toml(path: lafz, name: lafz) -> khali {
+    ath manifest = lafz.format(
+        "[package]\nname = \"%s\"\nversion = \"0.1.0\"\nedition = \"2026\"\n\n[build]\noutput = \"build/%s\"\n",
+        name,
+        name
+    );
+    io.file_write(path, manifest);
+}
+
+kar create_gitignore(path: lafz) -> khali {
+    io.file_write(path, "build/\n*.o\n*.asm\n*.exe\n");
+}
+
+# =========================================
+# COMMANDS
+# =========================================
+
+kar cmd_new(name: lafz) -> adad {
+
+    agar path_exists(name) {
+        io.chhaap("Project already exists: %s\n", name);
+        chu 1;
+    }
+
+    mkdir(name);
+    mkdir(lafz.concat(name, "/src"));
+    mkdir(lafz.concat(name, "/build"));
+
+    create_main_file(lafz.concat(name, "/src/main.vel"));
+    create_vpm_toml(lafz.concat(name, "/vpm.toml"), name);
+    create_gitignore(lafz.concat(name, "/.gitignore"));
+
+    io.chhaap("Created project '%s'\n", name);
+    chu 0;
+}
+
+kar cmd_init() -> adad {
+
+    agar path_exists("src") {
+        io.chhaap("Project already initialized\n");
+        chu 1;
+    }
+
+    ath cwd = system.getcwd();
+
+    /* get name from cwd using char_at — lafz.slice is broken */
+    ath cwdlen = len(cwd);
+    ath mut ni = cwdlen - 1;
+    ath mut nstart = 0;
+    ath mut nfound = apuz;
+    ath mut ng = poz;
+    yeli ng {
+        agar ni < 0 { ng = apuz; }
+        agar ng {
+            agar lafz.char_at(cwd, ni) == 47 {
+                nstart = ni + 1;
+                nfound = poz;
+                ng = apuz;
+            }
+            agar ng { ni = ni - 1; }
+        }
+    }
+
+    /* copy name into a buffer */
+    ath mut nbuf: [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    ath mut nbi = 0;
+    ath mut nbg = poz;
+    yeli nbg {
+        ath nc = lafz.char_at(cwd, nstart + nbi);
+        agar nc == 0  { nbg = apuz; }
+        agar nc == 47 { nbg = apuz; }
+        agar nbg wa nbi < 63 {
+            nbuf[nbi] = nc;
+            nbi = nbi + 1;
+        }
+        agar nbg wa nbi >= 63 { nbg = apuz; }
+    }
+    nbuf[nbi] = 0;
+
+    ath name: lafz = nbuf;
+
+    mkdir("src");
+    mkdir("build");
+    create_main_file("src/main.vel");
+    create_vpm_toml("vpm.toml", name);
+    create_gitignore(".gitignore");
+
+    io.chhaap("Initialized project '%s'\n", name);
+    chu 0;
+}
+
+kar cmd_build() -> adad {
+
+    agar !path_exists("src/main.vel") {
+        io.chhaap("error: src/main.vel not found\n");
+        chu 1;
+    }
+
+    agar !io.file_exists("vpm.toml") {
+        io.chhaap("error: vpm.toml not found\n");
+        chu 1;
+    }
+
+    ath mut buf_name:    [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    ath mut buf_ver:     [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    ath mut buf_ed:      [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    ath mut buf_out:     [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+
+    ath mut m = Manifest{
+        name:    buf_name,
+        version: buf_ver,
+        edition: buf_ed,
+        output:  buf_out
+    };
+
+    load_manifest(&m, buf_name, buf_ver, buf_ed, buf_out);
+
+    mkdir("build");
+
+    ath cmd = lafz.concat("velc src/main.vel -o ", m.output);
+    ath ret = system.run(cmd);
+
+    agar ret != 0 {
+        io.chhaap("Build failed\n");
+        chu ret;
+    }
+
+    io.chhaap("Built -> %s\n", m.output);
+    chu 0;
+}
+
+kar cmd_run() -> adad {
+
+    ath ret = cmd_build();
+    agar ret != 0 { chu ret; }
+
+    ath mut buf_name:    [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    ath mut buf_ver:     [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    ath mut buf_ed:      [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    ath mut buf_out:     [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+
+    ath mut m = Manifest{
+        name:    buf_name,
+        version: buf_ver,
+        edition: buf_ed,
+        output:  buf_out
+    };
+
+    load_manifest(&m, buf_name, buf_ver, buf_ed, buf_out);
+
+    ath exe = lafz.concat("./", m.output);
+    chu system.run(exe);
+}
+
+kar cmd_clean() -> adad {
+
+    agar !path_exists("build") {
+        io.chhaap("Nothing to clean\n");
+        chu 0;
+    }
+
+    remove_dir("build");
+    io.chhaap("Cleaned build artifacts\n");
+    chu 0;
+}
+
+kar cmd_check() -> adad {
+
+    agar !path_exists("src/main.vel") {
+        io.chhaap("error: src/main.vel not found\n");
+        chu 1;
+    }
+
+    chu system.run("velc --check src/main.vel");
+}
+
+kar cmd_fmt() -> adad {
+
+    agar !path_exists("src") {
+        io.chhaap("error: no src directory found\n");
+        chu 1;
+    }
+
+    chu system.run("velfmt src/*.vel");
+}
+
+kar cmd_test() -> adad {
+
+    agar !path_exists("tests") {
+        io.chhaap("No tests directory\n");
+        chu 0;
+    }
+
+    chu system.run("velc tests/*.vel");
+}
+
+# =========================================
+# MAIN
+# =========================================
+
+kar main() -> adad {
+
+    ath argc = system.argc();
+
+    agar argc < 2 {
+        usage();
+        chu 0;
+    }
+
+    ath cmd = system.argv(1);
+
+    agar lafz.eq(cmd, "help")    { usage(); chu 0; }
+
+    agar lafz.eq(cmd, "version") {
+        io.chhaap("vpm v0.0.2 (%s)\n", time.ctime());
+        chu 0;
+    }
+
+    agar lafz.eq(cmd, "new") {
+        agar argc < 3 {
+            io.chhaap("Missing project name\n");
+            chu 1;
+        }
+        chu cmd_new(system.argv(2));
+    }
+
+    agar lafz.eq(cmd, "init")    { chu cmd_init();  }
+    agar lafz.eq(cmd, "build")   { chu cmd_build(); }
+    agar lafz.eq(cmd, "run")     { chu cmd_run();   }
+    agar lafz.eq(cmd, "clean")   { chu cmd_clean(); }
+    agar lafz.eq(cmd, "check")   { chu cmd_check(); }
+    agar lafz.eq(cmd, "fmt")     { chu cmd_fmt();   }
+    agar lafz.eq(cmd, "test")    { chu cmd_test();  }
+
+    io.chhaap("Unknown command: %s\n", cmd);
+    usage();
+    chu 0;
+}

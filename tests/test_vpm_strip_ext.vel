@@ -1,0 +1,27 @@
+anaw io;
+anaw lafz;
+
+kar strip_ext(path: lafz) -> lafz {
+    ath n: adad = len(path);
+    ath mut i: adad = n - 1;
+    yeli i > 0 {
+        ath c: adad = lafz.char_at(path, i);
+        agar c == 46 {
+            chu lafz.slice(path, 0, i);
+        }
+        i = i - 1;
+    }
+    chu path;
+}
+
+kar main() -> adad {
+    ath r1: lafz = strip_ext("/tmp/hello.vel");
+    io.chhaapln(r1);                 # /tmp/hello
+    ath r2: lafz = strip_ext("foo.bar.vel");
+    io.chhaapln(r2);                 # foo.bar
+    ath r3: lafz = strip_ext("noext");
+    io.chhaapln(r3);                 # noext
+    ath r4: lafz = strip_ext("/a/b/c.vel");
+    io.chhaapln(r4);                 # /a/b/c
+    chu 0;
+}

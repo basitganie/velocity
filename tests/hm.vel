@@ -1,0 +1,21 @@
+anaw io;
+
+bina HashMap<T, U>{
+    key: T;
+    value: U;
+}
+kar HashMap<T, U>(k: T, v: U)->HashMap{
+    chu HashMap{key: k, value: v};
+}
+kar hmPrint(&hm: HashMap)->khali{
+    io.chhaap("Key: ");io.print(hm.key);
+    io.chhaap("Value: ");io.chhaap(hm.value);
+}
+
+kar main() -> adad {
+    ath hm = HashMap{key: 1, value: "Basit"};
+    ath hmlist: [HashMap] = [hm];
+    hmPrint(hm);
+    chu;
+}
+

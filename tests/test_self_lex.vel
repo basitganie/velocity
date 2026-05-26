@@ -1,0 +1,401 @@
+/*
+ * test_self_lex.vel — Stage 0 bootstrap test.
+ * Exercises the self-hosting lexer (vel_lexer.vel) functions inline.
+ * All functions are copied here so this file is self-contained.
+ *
+ * Expected output:
+ *   tok(KAR,100)   "kar"
+ *   tok(ATH,102)   "ath"
+ *   tok(ID,3)      "x"
+ *   tok(COLON,57)  ":"
+ *   tok(ADAD,130)  "adad"
+ *   tok(ASSIGN,30) "="
+ *   tok(INT,0)     "42"
+ *   tok(SEMI,56)   ";"
+ *   tok(EOF,99)    ""
+ *   is_digit('5')=1 is_digit('a')=0
+ *   is_alpha('a')=1 is_alpha('5')=0
+ *   PASSED
+ */
+
+anaw io;
+anaw memory;
+
+/* ================================================================
+ * Structs
+ * ================================================================ */
+bina Token {
+    tok_type:  adad,
+    line:      adad,
+    col:       adad,
+    value_ptr: adad
+}
+
+bina VelLexer {
+    src_ptr: adad,
+    src_len: adad,
+    pos:     adad,
+    line:    adad,
+    col:     adad
+}
+
+/* ================================================================
+ * Token type constants
+ * ================================================================ */
+saabit TOK_INTEGER   = 0;
+saabit TOK_FLOAT     = 1;
+saabit TOK_STRING    = 2;
+saabit TOK_IDENTIFIER = 3;
+saabit TOK_HEX       = 4;
+saabit TOK_BINARY    = 5;
+saabit TOK_OCTAL     = 6;
+saabit TOK_DAMP      = 26;
+saabit TOK_DPIPE     = 27;
+saabit TOK_BANG      = 28;
+saabit TOK_ASSIGN    = 30;
+saabit TOK_EQ        = 31;
+saabit TOK_NE        = 32;
+saabit TOK_LT        = 33;
+saabit TOK_LE        = 34;
+saabit TOK_GT        = 35;
+saabit TOK_GE        = 36;
+saabit TOK_PLUS_ASSIGN  = 40;
+saabit TOK_MINUS_ASSIGN = 41;
+saabit TOK_STAR_ASSIGN  = 42;
+saabit TOK_SLASH_ASSIGN = 43;
+saabit TOK_LPAREN    = 50;
+saabit TOK_RPAREN    = 51;
+saabit TOK_LBRACE    = 52;
+saabit TOK_RBRACE    = 53;
+saabit TOK_LBRACKET  = 54;
+saabit TOK_RBRACKET  = 55;
+saabit TOK_SEMICOLON = 56;
+saabit TOK_COLON     = 57;
+saabit TOK_DCOLON    = 58;
+saabit TOK_COMMA     = 59;
+saabit TOK_ARROW     = 60;
+saabit TOK_DOT       = 61;
+saabit TOK_DOTDOT    = 62;
+saabit TOK_DOTDOTEQ  = 63;
+saabit TOK_UNDERSCORE = 64;
+saabit TOK_EOF       = 99;
+saabit TOK_KAR       = 100;
+saabit TOK_CHU       = 101;
+saabit TOK_ATH       = 102;
+saabit TOK_MUT       = 103;
+saabit TOK_AGAR      = 104;
+saabit TOK_NATE      = 105;
+saabit TOK_YELI      = 106;
+saabit TOK_BAR       = 107;
+saabit TOK_IN        = 108;
+saabit TOK_BY        = 109;
+saabit TOK_STEP      = 110;
+saabit TOK_BREAK     = 111;
+saabit TOK_CONTINUE  = 112;
+saabit TOK_ANAW      = 113;
+saabit TOK_BINA      = 114;
+saabit TOK_UNION     = 115;
+saabit TOK_TADAD     = 116;
+saabit TOK_SAABIT    = 117;
+saabit TOK_AS        = 118;
+saabit TOK_APPEND    = 119;
+saabit TOK_TRY       = 120;
+saabit TOK_CATCH     = 121;
+saabit TOK_PANIC     = 122;
+saabit TOK_THROW     = 123;
+saabit TOK_ADAD      = 130;
+saabit TOK_UADAD     = 131;
+saabit TOK_UADAD8    = 132;
+saabit TOK_HARF      = 133;
+saabit TOK_ASHARI    = 134;
+saabit TOK_ASHARI32  = 135;
+saabit TOK_BOOL      = 136;
+saabit TOK_VOID      = 137;
+saabit TOK_POZ       = 140;
+saabit TOK_APUZ      = 141;
+saabit TOK_NULL      = 142;
+
+/* ================================================================
+ * Character classification
+ * ================================================================ */
+kar is_digit(c: uadad) -> adad {
+    chu (c >= 48) && (c <= 57);
+}
+
+kar is_alpha(c: adad) -> adad {
+    ath lower: adad = (c >= 97) & (c <= 122);
+    ath upper: adad = (c >= 65) & (c <= 90);
+    chu lower | upper | (c == 95);
+}
+
+kar is_alnum(c: adad) -> adad {
+    chu is_alpha(c) | is_digit(c);
+}
+
+kar is_space(c: adad) -> adad {
+    chu (c == 32) | (c == 9) | (c == 10) | (c == 13);
+}
+
+kar is_hex(c: adad) -> adad {
+    chu is_digit(c) | ((c >= 97) & (c <= 102)) | ((c >= 65) & (c <= 70));
+}
+
+/* ================================================================
+ * Lexer core
+ * ================================================================ */
+kar lexer_new(src: lafz) -> VelLexer {
+    ath lex: VelLexer = VelLexer {
+        src_ptr: src as adad,
+        src_len: memory.strlen(src as adad),
+        pos:  0,
+        line: 1,
+        col:  1
+    };
+    chu lex;
+}
+
+kar lexer_peek(&lex: VelLexer) -> adad {
+    agar lex.pos >= lex.src_len { chu 0; }
+    chu memory.load8(lex.src_ptr + lex.pos);
+}
+
+kar lexer_peek2(&lex: VelLexer) -> adad {
+    agar (lex.pos + 1) >= lex.src_len { chu 0; }
+    chu memory.load8(lex.src_ptr + lex.pos + 1);
+}
+
+kar lexer_advance(&lex: VelLexer) -> adad {
+    ath c: adad = lexer_peek(lex);
+    lex.pos = lex.pos + 1;
+    agar c == 10 {
+        lex.line = lex.line + 1;
+        lex.col  = 1;
+    } nate {
+        lex.col = lex.col + 1;
+    }
+    chu c;
+}
+
+kar lexer_extract(&lex: VelLexer, start: adad, n: adad) -> adad {
+    ath buf: adad = memory.malloc(n + 1);
+    memory.memcpy(buf, lex.src_ptr + start, n);
+    memory.store8(buf + n, 0);
+    chu buf;
+}
+
+kar make_token(typ: adad, val_ptr: adad, line: adad, col: adad) -> Token {
+    ath t: Token = Token { tok_type: typ, line: line, col: col, value_ptr: val_ptr };
+    chu t;
+}
+
+kar lexer_skip_ws(&lex: VelLexer) -> khali {
+    ath mut running: adad = 1;
+    yeli running == 1 {
+        ath c: adad = lexer_peek(lex);
+        agar c == 0 {
+            running = 0;
+        } nate agar is_space(c) == 1 {
+            lexer_advance(lex);
+        } nate agar c == 35 {
+            yeli (lexer_peek(lex) != 10) & (lexer_peek(lex) != 0) {
+                lexer_advance(lex);
+            }
+        } nate agar (c == 47) & (lexer_peek2(lex) == 47) {
+            yeli (lexer_peek(lex) != 10) & (lexer_peek(lex) != 0) {
+                lexer_advance(lex);
+            }
+        } nate {
+            running = 0;
+        }
+    }
+}
+
+kar scan_number(&lex: VelLexer) -> Token {
+    ath start: adad    = lex.pos;
+    ath ln: adad       = lex.line;
+    ath cl: adad       = lex.col;
+    ath mut is_float: adad = 0;
+    yeli is_digit(lexer_peek(lex)) == 1 {
+        lexer_advance(lex);
+    }
+    agar (lexer_peek(lex) == 46) & (is_digit(lexer_peek2(lex)) == 1) {
+        is_float = 1;
+        lexer_advance(lex);
+        yeli is_digit(lexer_peek(lex)) == 1 { lexer_advance(lex); }
+    }
+    ath mut typ: adad = TOK_INTEGER;
+    agar is_float == 1 { typ = TOK_FLOAT; }
+    chu make_token(typ, lexer_extract(lex, start, lex.pos - start), ln, cl);
+}
+
+kar scan_ident(&lex: VelLexer) -> Token {
+    ath start: adad = lex.pos;
+    ath ln: adad    = lex.line;
+    ath cl: adad    = lex.col;
+    yeli is_alnum(lexer_peek(lex)) == 1 { lexer_advance(lex); }
+    ath n: adad   = lex.pos - start;
+    ath buf: adad = lexer_extract(lex, start, n);
+
+    ath mut kw: adad = TOK_IDENTIFIER;
+    agar  memory.strcmp(buf, "kar" as adad) == 0     { kw = TOK_KAR;      }
+    nate agar memory.strcmp(buf, "chu" as adad) == 0     { kw = TOK_CHU;      }
+    nate agar memory.strcmp(buf, "wapas" as adad) == 0   { kw = TOK_CHU;      }
+    nate agar memory.strcmp(buf, "ath" as adad) == 0     { kw = TOK_ATH;      }
+    nate agar memory.strcmp(buf, "mut" as adad) == 0     { kw = TOK_MUT;      }
+    nate agar memory.strcmp(buf, "agar" as adad) == 0    { kw = TOK_AGAR;     }
+    nate agar memory.strcmp(buf, "nate" as adad) == 0    { kw = TOK_NATE;     }
+    nate agar memory.strcmp(buf, "yeli" as adad) == 0    { kw = TOK_YELI;     }
+    nate agar memory.strcmp(buf, "bar" as adad) == 0     { kw = TOK_BAR;      }
+    nate agar memory.strcmp(buf, "dohraw" as adad) == 0  { kw = TOK_BAR;      }
+    nate agar memory.strcmp(buf, "in" as adad) == 0      { kw = TOK_IN;       }
+    nate agar memory.strcmp(buf, "manz" as adad) == 0    { kw = TOK_IN;       }
+    nate agar memory.strcmp(buf, "phutraw" as adad) == 0 { kw = TOK_BREAK;    }
+    nate agar memory.strcmp(buf, "break" as adad) == 0   { kw = TOK_BREAK;    }
+    nate agar memory.strcmp(buf, "pakh" as adad) == 0    { kw = TOK_CONTINUE; }
+    nate agar memory.strcmp(buf, "continue" as adad) == 0 { kw = TOK_CONTINUE; }
+    nate agar memory.strcmp(buf, "anaw" as adad) == 0    { kw = TOK_ANAW;     }
+    nate agar memory.strcmp(buf, "bina" as adad) == 0    { kw = TOK_BINA;     }
+    nate agar memory.strcmp(buf, "union" as adad) == 0   { kw = TOK_UNION;    }
+    nate agar memory.strcmp(buf, "tadad" as adad) == 0   { kw = TOK_TADAD;    }
+    nate agar memory.strcmp(buf, "saabit" as adad) == 0  { kw = TOK_SAABIT;   }
+    nate agar memory.strcmp(buf, "as" as adad) == 0      { kw = TOK_AS;       }
+    nate agar memory.strcmp(buf, "adad" as adad) == 0    { kw = TOK_ADAD;     }
+    nate agar memory.strcmp(buf, "uadad" as adad) == 0   { kw = TOK_UADAD;    }
+    nate agar memory.strcmp(buf, "harf" as adad) == 0    { kw = TOK_HARF;     }
+    nate agar memory.strcmp(buf, "ashari" as adad) == 0  { kw = TOK_ASHARI;   }
+    nate agar memory.strcmp(buf, "bool" as adad) == 0    { kw = TOK_BOOL;     }
+    nate agar memory.strcmp(buf, "khali" as adad) == 0   { kw = TOK_VOID;     }
+    nate agar memory.strcmp(buf, "wa" as adad) == 0      { kw = TOK_DAMP;     }
+    nate agar memory.strcmp(buf, "ya" as adad) == 0      { kw = TOK_DPIPE;    }
+    nate agar memory.strcmp(buf, "na" as adad) == 0      { kw = TOK_BANG;     }
+    nate agar memory.strcmp(buf, "poz" as adad) == 0     { kw = TOK_POZ;      }
+    nate agar memory.strcmp(buf, "apuz" as adad) == 0    { kw = TOK_APUZ;     }
+    nate agar memory.strcmp(buf, "null" as adad) == 0    { kw = TOK_NULL;     }
+    chu make_token(kw, buf, ln, cl);
+}
+
+kar lexer_next(&lex: VelLexer) -> Token {
+    lexer_skip_ws(lex);
+    ath ln: adad = lex.line;
+    ath cl: adad = lex.col;
+    ath c: adad  = lexer_peek(lex);
+    ath nc: adad = lexer_peek2(lex);
+
+    agar c == 0 {
+        ath eb: adad = memory.malloc(1);
+        memory.store8(eb, 0);
+        chu make_token(TOK_EOF, eb, ln, cl);
+    }
+    agar is_digit(c) == 1 { chu scan_number(lex); }
+    agar is_alpha(c) == 1 { chu scan_ident(lex);  }
+
+    /* Two-char operators */
+    agar (c == 61) & (nc == 61) {
+        lexer_advance(lex); lexer_advance(lex);
+        chu make_token(TOK_EQ, memory.strdup("==" as adad), ln, cl);
+    }
+    agar (c == 33) & (nc == 61) {
+        lexer_advance(lex); lexer_advance(lex);
+        chu make_token(TOK_NE, memory.strdup("!=" as adad), ln, cl);
+    }
+    agar (c == 45) & (nc == 62) {
+        lexer_advance(lex); lexer_advance(lex);
+        chu make_token(TOK_ARROW, memory.strdup("->" as adad), ln, cl);
+    }
+    agar (c == 58) & (nc == 58) {
+        lexer_advance(lex); lexer_advance(lex);
+        chu make_token(TOK_DCOLON, memory.strdup("::" as adad), ln, cl);
+    }
+
+    /* Single-char tokens */
+    lexer_advance(lex);
+    ath buf: adad = memory.malloc(2);
+    memory.store8(buf, c);
+    memory.store8(buf + 1, 0);
+    ath mut typ: adad = TOK_EOF;
+    agar  c == 40  { typ = TOK_LPAREN;    }
+    nate agar c == 41  { typ = TOK_RPAREN;    }
+    nate agar c == 123 { typ = TOK_LBRACE;    }
+    nate agar c == 125 { typ = TOK_RBRACE;    }
+    nate agar c == 59  { typ = TOK_SEMICOLON; }
+    nate agar c == 58  { typ = TOK_COLON;     }
+    nate agar c == 44  { typ = TOK_COMMA;     }
+    nate agar c == 46  { typ = TOK_DOT;       }
+    nate agar c == 61  { typ = TOK_ASSIGN;    }
+    nate agar c == 43  { typ = TOK_PLUS_ASSIGN; }
+    chu make_token(typ, buf, ln, cl);
+}
+
+/* ================================================================
+ * Main — tokenize a small Velocity snippet and print each token
+ * ================================================================ */
+kar main() -> adad {
+    /* Character classification tests */
+    io.chhaap("is_digit('5')=%d is_digit('a')=%d\n",
+              is_digit("53"), is_digit("97"));
+    io.chhaap("is_alpha('a')=%d is_alpha('5')=%d\n",
+              is_alpha(97), is_alpha(53));
+
+    /* Tokenize: "ath x: adad = 42;" */
+    ath src: lafz = "ath x: adad = 42;";
+    ath lex: VelLexer = lexer_new(src);
+    ath mut failures: adad = 0;
+
+    ath mut done: adad = 0;
+    yeli done == 0 {
+        ath tok: Token = lexer_next(&lex);
+        ath val: lafz = tok.value_ptr as lafz;
+        io.chhaap("tok(%d) \"%s\"\n", tok.tok_type, val);
+        memory.free(tok.value_ptr);
+        agar tok.tok_type == TOK_EOF { done = 1; }
+    }
+
+    /* Assert key token types */
+    ath lex2: VelLexer = lexer_new("kar");
+    ath t1: Token = lexer_next(&lex2);
+    agar t1.tok_type != TOK_KAR {
+        io.chhaap("FAIL: expected TOK_KAR(%d) got %d\n", TOK_KAR, t1.tok_type);
+        failures = failures + 1;
+    }
+    memory.free(t1.value_ptr);
+
+    ath lex3: VelLexer = lexer_new("bina");
+    ath t2: Token = lexer_next(&lex3);
+    agar t2.tok_type != TOK_BINA {
+        io.chhaap("FAIL: expected TOK_BINA(%d) got %d\n", TOK_BINA, t2.tok_type);
+        failures = failures + 1;
+    }
+    memory.free(t2.value_ptr);
+
+    ath lex4: VelLexer = lexer_new("nate");
+    ath t3: Token = lexer_next(&lex4);
+    agar t3.tok_type != TOK_NATE {
+        io.chhaap("FAIL: expected TOK_NATE(%d) got %d\n", TOK_NATE, t3.tok_type);
+        failures = failures + 1;
+    }
+    memory.free(t3.value_ptr);
+
+    ath lex5: VelLexer = lexer_new("yeli");
+    ath t4: Token = lexer_next(&lex5);
+    agar t4.tok_type != TOK_YELI {
+        io.chhaap("FAIL: expected TOK_YELI(%d) got %d\n", TOK_YELI, t4.tok_type);
+        failures = failures + 1;
+    }
+    memory.free(t4.value_ptr);
+
+    ath lex6: VelLexer = lexer_new("poz");
+    ath t5: Token = lexer_next(&lex6);
+    agar t5.tok_type != TOK_POZ {
+        io.chhaap("FAIL: expected TOK_POZ(%d) got %d\n", TOK_POZ, t5.tok_type);
+        failures = failures + 1;
+    }
+    memory.free(t5.value_ptr);
+
+    agar failures == 0 {
+        io.chhaap("PASSED\n");
+    } nate {
+        io.chhaap("FAILED: %d assertions\n", failures);
+    }
+
+    chu failures;
+}

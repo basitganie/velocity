@@ -1,0 +1,90 @@
+/* ============================================================
+   15_io.vel — io Module: Print, Format, Debug, File I/O
+   Run: ./vel examples/15_io.vel -o /tmp/io_ex && /tmp/io_ex
+   ============================================================
+
+   io.chhaap(fmt, ...)   — printf-style (no auto newline)
+   io.chhaapln(val)      — print value + newline
+   io.println(val)       — alias for chhaapln
+   io.print(val)         — auto-detect type, print + newline
+   io.debug(val)         — prints "type: value"
+   io.printArr(arr)      — prints [e0, e1, ...]
+
+   Format specifiers: %d %f %s %c %x %X %o %e %b
+   Width/pad: %5d  %-5d  %05d  %+d
+
+   File I/O:
+   io.file_write(path, data) -> adad
+   io.file_read(path)        -> lafz
+   io.file_exists(path)      -> adad
+   io.file_append(path, data)-> adad
+   io.file_delete(path)      -> adad
+   ============================================================ */
+
+anaw io;
+
+kar main() -> adad {
+    /* ---- basic print ---- */
+    io.chhaap("=== chhaap (printf-style) ===\n");
+    io.chhaap("integer : %d\n", 42);
+    io.chhaap("float   : %f\n", 3.14159);
+    io.chhaap("string  : %s\n", "salam");
+    io.chhaap("hex     : %x\n", 255);
+    io.chhaap("HEX     : %X\n", 255);
+    io.chhaap("octal   : %o\n", 255);
+    io.chhaap("sci     : %e\n", 12345.6789);
+    io.chhaap("bool    : %d\n", poz);
+
+    /* ---- chhaapln / println ---- */
+    io.chhaap("\n=== chhaapln / print ===\n");
+    io.chhaapln(100);
+    io.chhaapln(2.718);
+    io.chhaapln("duniya");
+    io.chhaapln(poz);
+    io.print(42);
+    io.print(3.14);
+    io.print("velocity");
+
+    /* ---- width and padding ---- */
+    io.chhaap("\n=== padding ===\n");
+    io.chhaap("'%6d'\n",  25);
+    io.chhaap("'%-6d'\n", 25);
+    io.chhaap("'%06d'\n", 25);
+    io.chhaap("'%+d'\n",  25);
+    io.chhaap("'%8.3f'\n", 3.14159);
+    io.chhaap("'%-8s'\n", "vel");
+
+    /* ---- debug ---- */
+    io.chhaap("\n=== debug ===\n");
+    io.debug(42);
+    io.debug(3.14);
+    io.debug(poz);
+    io.debug("salam");
+
+    /* ---- printArr ---- */
+    io.chhaap("\n=== printArr ===\n");
+    ath ints: [adad]   = [1, 2, 3, 4, 5];
+    ath floats: [ashari] = [1.1, 2.2, 3.3];
+    io.printArr(ints);
+    io.printArr(floats);
+
+    /* ---- file I/O ---- */
+    io.chhaap("\n=== file I/O ===\n");
+    # Cross-platform path (works on Windows and Linux).
+    ath path = "vel_io_test.txt";
+
+    io.chhaap("write    : %d\n", io.file_write(path, "Salam Duniya\n"));
+    io.chhaap("exists   : %d\n", io.file_exists(path));
+
+    ath content = io.file_read(path);
+    io.chhaap("read     : %s", content);
+
+    io.chhaap("append   : %d\n", io.file_append(path, "doosri satar\n"));
+    ath full = io.file_read(path);
+    io.chhaap("appended :\n%s", full);
+
+    io.chhaap("delete   : %d\n", io.file_delete(path));
+    io.chhaap("deleted  : exists=%d\n", io.file_exists(path));
+    io.chhaap("Done\n");
+    chu 0;
+}

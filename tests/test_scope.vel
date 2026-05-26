@@ -1,0 +1,72 @@
+/* test_scope.vel — lexical scope isolation for all block types */
+
+kar main() -> adad {
+    /* agar: inner ath must not shadow outer after block */
+    ath x = 1;
+    agar poz {
+        ath x = 99;
+        agar x != 99 { chu 1; }
+    }
+    agar x != 1 { chu 2; }
+
+    /* nate branch isolated */
+    ath mut y = 10;
+    agar apuz {
+        ath y = 999;
+    } nate {
+        ath y = 5;
+        agar y != 5 { chu 3; }
+    }
+    agar y != 10 { chu 4; }
+
+    /* yeli body vars don't leak */
+    ath mut i = 0;
+    yeli i < 3 {
+        ath inner = i * 2;
+        agar inner != i * 2 { chu 5; }
+        i = i + 1;
+    }
+    agar i != 3 { chu 6; }
+
+    /* same name reusable across two yeli loops */
+    ath mut a = 0;
+    yeli a < 2 {
+        ath tmp = a + 10;
+        agar tmp != a + 10 { chu 7; }
+        a = a + 1;
+    }
+    ath mut b = 0;
+    yeli b < 2 {
+        ath tmp = b + 20;
+        agar tmp != b + 20 { chu 8; }
+        b = b + 1;
+    }
+
+    /* bar C-style: init var scoped to for */
+    ath mut tot = 0;
+    bar (ath mut j = 0; j < 5; j = j + 1) {
+        tot = tot + j;
+    }
+    agar tot != 10 { chu 9; }
+
+    /* bare { } block: inner hidden, outer mut writable */
+    ath mut out = 0;
+    {
+        ath local = 7;
+        out = local;
+    }
+    agar out != 7 { chu 10; }
+
+    /* nested agar preserves all outer vars */
+    ath p = 1;
+    ath q = 2;
+    agar p == 1 {
+        ath r = 3;
+        agar q != 2 { chu 11; }
+        agar r != 3 { chu 12; }
+    }
+    agar p != 1 { chu 13; }
+    agar q != 2 { chu 14; }
+
+    chu 0;
+}

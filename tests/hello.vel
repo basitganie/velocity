@@ -1,0 +1,28 @@
+anaw io;
+
+# Basic hello world
+saabit MAX_LEN = 256;
+saabit NEG_ONE = -1;
+
+kar main() -> adad {
+    io.chhaap("Hello, Velocity v0.3.0!\n");
+
+    # Test saabit constants
+    ath x: adad = MAX_LEN;
+    io.chhaap("MAX_LEN = %d\n", x);
+
+    # Test as-cast
+    ath f: ashari = 3.99;
+    ath i: adad = f as adad;
+    io.chhaap("3.99 as adad = %d\n", i);
+
+    # Test unsigned print
+    ath u: uadad = 42;
+    io.chhaap("uint = %u\n", u);
+
+    # Test hex print
+    ath h: adad = 255;
+    io.chhaap("255 in hex = %x\n", h);
+
+    chu 0;
+}

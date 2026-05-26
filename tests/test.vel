@@ -1,0 +1,29 @@
+anaw io;
+anaw lafz;
+
+tadad Dir{
+    Backwardr;
+    Forward;
+    Left;
+    Right;
+}
+
+bina Vec2{
+    x: ashari;
+    y: ashari;
+}
+amal Vec2 {
+    kar new(x: ashari, y: ashari) -> Vec2 {
+        chu Vec2{x: x, y: y};
+    }
+    kar to_str(self) -> khali {
+        chu lafz.format("Vec2(%f, %f)", self.x, self.y);
+    }
+}
+
+kar main()->uadad{
+    ath dir = Dir.Right;
+    ath v: Vec2 = Vec2.new(2.0, 5.32);
+    io.chhaap("%s\n", v.to_str());
+    chu 0;
+}

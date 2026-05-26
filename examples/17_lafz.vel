@@ -1,0 +1,99 @@
+/* ============================================================
+   17_lafz.vel — lafz (String) Module
+   Run: ./vel examples/17_lafz.vel -o /tmp/lafz_ex && /tmp/lafz_ex
+   ============================================================
+
+   lafz.len(s)              — byte length
+   lafz.concat(a, b)        — a ++ b
+   lafz.slice(s, from, to)  — substring
+   lafz.find(s, sub)        — index or -1
+   lafz.contains(s, sub)    — 1 or 0
+   lafz.starts_with(s, pre) — 1 or 0
+   lafz.ends_with(s, suf)   — 1 or 0
+   lafz.trim(s)             — strip whitespace
+   lafz.upper(s)            — uppercase
+   lafz.lower(s)            — lowercase
+   lafz.replace(s, old, new)— replace first occurrence
+   lafz.repeat(s, n)        — "ab" * 3 = "ababab"
+   lafz.count(s, sub)       — count occurrences
+   lafz.pad_left(s,n,ch)    — left-pad to width n with char ch
+   lafz.pad_right(s,n,ch)   — right-pad
+   lafz.char_at(s, i)       — byte at index
+   lafz.from_adad(n)        — int to string
+   lafz.to_adad(s)          — string to int
+   lafz.from_harf(code)     — char code to string
+   lafz.split(s, sep)       — split into array
+   lafz.join(arr, sep)      — join array with separator
+   lafz.format(fmt, ...)    — sprintf-style
+   lafz.eq(a, b)            — string equality (1 or 0)
+   ============================================================ */
+
+anaw io;
+anaw lafz;
+
+kar main() -> adad {
+    ath s = "  Salam Duniya  ";
+
+    /* ---- length ---- */
+    io.chhaap("len        = %d\n", lafz.len("hello"));
+
+    /* ---- trim / case ---- */
+    ath trimmed = lafz.trim(s);
+    io.chhaap("trim       = '%s'\n", trimmed);
+    io.chhaap("upper      = %s\n",   lafz.upper(trimmed));
+    io.chhaap("lower      = %s\n",   lafz.lower(trimmed));
+
+    /* ---- concat / repeat ---- */
+    ath a = "Salam";
+    ath b = " Ahmad";
+    io.chhaap("concat     = %s\n", lafz.concat(a, b));
+    io.chhaap("repeat(3)  = %s\n", lafz.repeat("ab", 3));
+
+    /* ---- slice ---- */
+    ath word = "Velocity";
+    io.chhaap("slice(0,3) = %s\n", lafz.slice(word, 0, 3));
+    io.chhaap("slice(3,8) = %s\n", lafz.slice(word, 3, 8));
+
+    /* ---- search ---- */
+    ath hay = "the quick brown fox";
+    io.chhaap("find('quick')    = %d\n", lafz.find(hay, "quick"));
+    io.chhaap("find('missing')  = %d\n", lafz.find(hay, "missing"));
+    io.chhaap("contains('fox') = %b\n", lafz.contains(hay, "fox"));
+    io.chhaap("starts('the')   = %b\n", lafz.starts_with(hay, "the"));
+    io.chhaap("ends('fox')     = %b\n", lafz.ends_with(hay, "fox"));
+    io.chhaap("count('the')    = %b\n", lafz.count("the cat and the dog", "the"));
+
+    /* ---- replace ---- */
+    io.chhaap("replace        = %s\n", lafz.replace("foo bar foo", "foo", "baz"));
+
+    /* ---- padding ---- */
+    io.chhaap("pad_left(6)    = '%s'\n", lafz.pad_left("42", 6, '-'));
+    io.chhaap("pad_right(6)   = '%s'\n", lafz.pad_right("42", 6, '-'));
+
+    /* ---- char operations ---- */
+    io.chhaap("char_at(1)     = %c\n", lafz.char_at("ABC", 1));   /* 66 = 'B' */
+    io.chhaap("from_harf(65)  = %s\n", lafz.from_harf(65));       /* A */
+
+    /* ---- number conversion ---- */
+    io.chhaap("from_adad(42)  = %s\n", lafz.from_adad(42));
+    io.chhaap("to_adad('99')  = %d\n", lafz.to_adad("99"));
+
+    /* ---- equality ---- */
+    io.chhaap("eq('a','a')    = %b\n", lafz.eq("hello", "hello"));
+    io.chhaap("eq('a','b')    = %b\n", lafz.eq("hello", "world"));
+
+    /* ---- split / join ---- */
+    ath parts: [lafz] = lafz.split("one,two,three", ",");
+    io.chhaap("split[0] = %s\n", parts[0]);
+    io.chhaap("split[1] = %s\n", parts[1]);
+    io.chhaap("split[2] = %s\n", parts[2]);
+    io.chhaap("%d\n", len(parts));
+    ath joined = lafz.join(parts, " | ");
+    io.chhaap("join     = %s\n", joined);
+
+    /* ---- format ---- */
+    ath msg = lafz.format("Hello %s, you are %d years old!", "Basit", 25);
+    io.chhaap("%s\n", msg);
+
+    chu 0;
+}

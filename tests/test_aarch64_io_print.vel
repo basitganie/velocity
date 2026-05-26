@@ -1,0 +1,8 @@
+anaw io;
+
+kar main() -> adad {
+    io.print(42);
+    io.println("salam");
+    io.chhaapln("duniya");
+    chu 0;
+}

@@ -1,0 +1,22 @@
+anaw io;
+kar fun()->khali{chu 0;}
+kar main() -> adad {
+    /* io.print — generic, no newline appended by format, but using %d\n etc */
+    io.print(42);
+    io.print(3.14);
+    ath num = 12.0;
+    io.debug(num);
+
+    /* io.debug — prints "type: value" */
+    io.debug(100);
+    io.debug(2.718);
+    ath fn: kar()->khali = &fun;
+    ath mut var = 32;
+    io.debug(var);
+
+    /* io.printArr — prints [e0, e1, ...] */
+    ath arr: [adad] = [10, 20, 30];
+    io.printArr(arr);
+
+    chu 0;
+}

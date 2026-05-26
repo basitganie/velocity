@@ -1,0 +1,61 @@
+anaw io;
+anaw math;
+anaw sdl2;
+saabit SCREEN_W = 900;
+saabit SCREEN_H = 600;
+
+bina Vec3{
+    x: ashari;
+    y: ashari;
+    z: ashari;
+}
+kar rotateX(&v: Vec3, angle: ashari) -> khali {
+    ath s = math.sin(angle);
+    ath c = math.cos(angle);
+    ath y = *v.y*c - *v.z*s;
+    ath z = *v.y*s + *v.z*c;
+}
+kar rotateY(&v: Vec3, angle: ashari) -> khali {
+    ath x = *v.x * math.cos(angle) + *v.z * math.sin(angle);
+    ath z = -*v.x * math.sin(angle) + *v.z * math.cos(angle);
+    *v.x = x;
+    *v.z = z;
+}
+kar project(&v: Vec3, &x: adad, &y: adad, fov: ashari, dist: ashari) ->khali {
+    ath factor = fov / (*v.z + dist);
+    *x = (v.x * factor + 400) as adad;
+    *y = (v.y * factor + 300) as adad;
+}
+kar main() -> adad {
+    ath rc = sdl2.init(sdl2.SDL_INIT_VIDEO);
+    agar rc != 0 {
+        io.chhaap("SDL2 init failed\n");
+        chu 1;
+    }
+
+    ath win = sdl2.create_window(
+        "Velocity — SDL2 Demo",
+        SDL_WINDOW_CENTERED, SDL_WINDOW_CENTERED,
+        SCREEN_W, SCREEN_H,
+        SDL_WINDOW_SHOWN
+    );
+
+    ath ren = sdl2.create_renderer(win, -1,
+        SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    
+
+    ath mut running: bool = poz;
+    yeli running {
+        ath mut ev = sdl2.poll_event();
+        yeli ev != 0 {
+            ath etype = sdl2.event_type(ev);
+            agar etype == SDL_QUIT { running = apuz; }
+        sdl2.render_present(ren);
+        sdl2.delay(16);
+        }
+    }
+    sdl2.destroy_renderer(ren);
+    sdl2.destroy_window(win);
+    sdl2.quit();
+    chu 0;
+}

@@ -1,0 +1,66 @@
+anaw io;
+anaw math;
+
+kar main() -> adad {
+    /* Integer math */
+    io.print(math.iabs(-42));       /* 42 */
+    io.print(math.factorial(6));    /* 720 */
+    io.print(math.gcd(48, 18));     /* 6 */
+    io.print(math.lcm(4, 6));       /* 12 */
+    io.print(math.isqrt(144));      /* 12 */
+    io.print(math.comb(5, 2));      /* 10 */
+    io.print(math.perm(5, 2));      /* 20 */
+    io.print(math.min(7, 3));       /* 3 */
+    io.print(math.max(7, 3));       /* 7 */
+    io.print(math.clamp(15, 0, 10)); /* 10 */
+
+    /* Float predicates */
+    ath nan_v: ashari  = math.nan();
+    ath inf_v: ashari  = math.inf();
+    io.print(math.isnan(nan_v));    /* 1 */
+    io.print(math.isinf(inf_v));    /* 1 */
+    io.print(math.isfinite(3.14));  /* 1 */
+    io.print(math.isclose(1.0, 1.0)); /* 1 */
+
+    /* isclose_tol: a, b, rel_tol, abs_tol */
+    io.print(math.isclose_tol(1.0, 1.001, 0.01, 0.0)); /* 1 */
+    io.print(math.isclose_tol(1.0, 2.0,   0.01, 0.0)); /* 0 */
+
+    /* Trig */
+    ath pi_v: ashari = math.pi();
+    ath sin90: ashari = math.sin(pi_v / 2.0);
+    ath cos0: ashari  = math.cos(0.0);
+    io.print(math.round_internal(sin90)); /* 1 */
+    io.print(math.round_internal(cos0));  /* 1 */
+
+    /* Logarithms */
+    ath lg: ashari = math.log(math.e());
+    io.print(math.round_internal(lg));    /* 1 */
+    io.print(math.round_internal(math.log2(8.0))); /* 3 */
+    io.print(math.round_internal(math.log10(1000.0))); /* 3 */
+
+    /* Degrees/radians */
+    ath deg: ashari = math.degrees(pi_v);
+    io.print(math.round_internal(deg));   /* 180 */
+    ath rad: ashari = math.radians(180.0);
+    io.print(math.round_internal(rad * 100000.0)); /* 314159 */
+
+    /* Erf / gamma spot check */
+    io.print(math.isfinite(math.erf(1.0)));   /* 1 */
+    io.print(math.isfinite(math.gamma(5.0))); /* 1 */
+    io.print(math.round_internal(math.gamma(5.0))); /* 24  (= 4!) */
+
+    /* Hypot / dist */
+    io.print(math.round_internal(math.hypot(3.0, 4.0))); /* 5 */
+    io.print(math.round_internal(math.dist(0.0, 0.0, 3.0, 4.0))); /* 5 */
+
+    /* fmod / pow */
+    io.print(math.round_internal(math.fmod(10.0, 3.0)));  /* 1 */
+    io.print(math.round_internal(math.pow(2.0, 10)));      /* 1024 */
+
+    /* minf / maxf */
+    io.print(math.minf(1.5, 2.5));   /* 1.5 → rounds to 2 via chhaap */
+    io.print(math.maxf(1.5, 2.5));   /* 2.5 */
+
+    chu 0;
+}

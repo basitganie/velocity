@@ -1,0 +1,123 @@
+/* ============================================================
+   09_arrays.vel — Arrays
+   Run: ./vel examples/09_arrays.vel -o /tmp/arr && /tmp/arr
+   ============================================================
+
+   Syntax:
+     ath arr = [1, 2, 3];          — array literal
+     arr[i]                        — index read
+     arr[i] = val;                 — index write (arr must be mut)
+     len(arr)                      — built-in length
+     arr.append(val);              — push to dynamic array
+     bar elem in arr { }           — for-in iteration
+     io.printArr(arr)              — prints [e0, e1, ...]
+   ============================================================ */
+
+anaw io;
+
+/* ---- function that sums an array ---- */
+kar sum(arr: [adad]) -> adad {
+    ath mut total = 0;
+    ath mut i = 0;
+    yeli i < len(arr) {
+        total += arr[i];
+        i += 1;
+    }
+    chu total;
+}
+
+/* ---- linear search ---- */
+kar find(arr: [adad], target: adad) -> adad {
+    ath mut i = 0;
+    yeli i < len(arr) {
+        agar arr[i] == target { chu i; }
+        i += 1;
+    }
+    chu -1;
+}
+
+/* ---- reverse in place ---- */
+kar reverse(arr: [adad]) -> khali {
+    ath mut lo = 0;
+    ath mut hi = len(arr) - 1;
+    yeli lo < hi {
+        ath tmp = arr[lo];
+        arr[lo] = arr[hi];
+        arr[hi] = tmp;
+        lo += 1;
+        hi -= 1;
+    }
+}
+
+/* ---- bubble sort ---- */
+kar bubble_sort(arr: [adad]) -> khali {
+    ath n = len(arr);
+    ath mut i = 0;
+    yeli i < n - 1 {
+        ath mut j = 0;
+        yeli j < n - i - 1 {
+            agar arr[j] > arr[j + 1] {
+                ath tmp = arr[j];
+                arr[j] = arr[j + 1];
+                arr[j + 1] = tmp;
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+}
+
+kar main() -> adad {
+    /* ---- static array literal ---- */
+    ath nums: [adad] = [10, 20, 30, 40, 50];
+    io.chhaap("nums[0] = %d\n", nums[0]);
+    io.chhaap("len     = %d\n", len(nums));
+    io.printArr(nums);
+
+    /* ---- for-in iteration ---- */
+    ath mut total = 0;
+    bar n in nums { total += n; }
+    io.chhaap("sum = %d\n", total);
+
+    /* ---- index write ---- */
+    ath mut arr: [adad] = [1, 2, 3, 4, 5];
+    arr[2] = 99;
+    io.printArr(arr);
+
+    /* ---- sum / find ---- */
+    io.chhaap("sum([1..5]) = %d\n", sum(arr));
+    io.chhaap("find(99)    = %d\n", find(arr, 99));
+    io.chhaap("find(999)   = %d\n", find(arr, 999));
+
+    /* ---- reverse ---- */
+    ath mut rev: [adad] = [1, 2, 3, 4, 5];
+    reverse(rev);
+    io.printArr(rev);
+
+    /* ---- sort ---- */
+    ath mut unsorted: [adad] = [5, 1, 4, 2, 8, 3];
+    io.chhaap("before sort: ");
+    io.printArr(unsorted);
+    bubble_sort(unsorted);
+    io.chhaap("after  sort: ");
+    io.printArr(unsorted);
+
+    /* ---- float array ---- */
+    ath floats: [ashari] = [1.1, 2.2, 3.3, 4.4];
+    io.chhaap("float[1] = %f\n", floats[1]);
+
+    /* ---- 2D array (array of arrays) ---- */
+    ath row0: [adad] = [1, 2, 3];
+    ath row1: [adad] = [4, 5, 6];
+    ath row2: [adad] = [7, 8, 9];
+    io.chhaap("matrix[1][2] = %d\n", row1[2]);
+
+    /* ---- dynamic array with append ---- */
+    ath mut dyn: [adad] = [1, 2, 3];
+    dyn.append(4);
+    dyn.append(5);
+    io.chhaap("after append: ");
+    io.printArr(dyn);
+
+    chu 0;
+}

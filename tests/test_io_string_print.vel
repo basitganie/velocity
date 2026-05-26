@@ -1,0 +1,8 @@
+anaw io;
+
+kar main() -> adad {
+    io.chhaapln("alpha");
+    io.print("beta");
+    io.println("gamma");
+    chu 0;
+}

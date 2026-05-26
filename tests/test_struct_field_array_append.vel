@@ -1,0 +1,12 @@
+anaw io;
+
+bina S {
+    xs: [adad],
+}
+
+kar main() -> adad {
+    ath mut s: S = S { xs: [] };
+    s.xs.append(1);
+    io.chhaap("len=%d\n", len(s.xs));
+    chu 0;
+}

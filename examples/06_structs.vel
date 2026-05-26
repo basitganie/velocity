@@ -1,0 +1,104 @@
+/* ============================================================
+   06_structs.vel — Structs (bina)
+   Run: ./vel examples/06_structs.vel -o /tmp/structs && /tmp/structs
+   ============================================================
+
+   Syntax:
+     bina Name { field: Type, ... }
+     ath s = Name { field: val, ... };
+     s.field         — read field
+     s.field = val   — write field (struct must be ath mut)
+   ============================================================ */
+
+anaw io;
+
+/* ---- basic struct ---- */
+bina Noktah {
+    x: adad,
+    y: adad,
+}
+
+/* ---- struct with floats ---- */
+bina Vec2 {
+    x: ashari,
+    y: ashari,
+}
+
+/* ---- struct with string ---- */
+bina Shakhs {
+    naam:  lafz,
+    umar:  adad,
+    qad:   ashari,
+}
+
+/* ---- nested struct ---- */
+bina Dara {
+    markaz: Noktah,
+    nishaana: Noktah,
+}
+
+/* ---- functions that take structs ---- */
+kar noktah_print(p: Noktah) -> khali {
+    io.chhaap("Noktah(%d, %d)\n", p.x, p.y);
+}
+
+kar vec2_len_sq(v: Vec2) -> ashari {
+    chu v.x * v.x + v.y * v.y;
+}
+
+kar vec2_dot(a: Vec2, b: Vec2) -> ashari {
+    chu a.x * b.x + a.y * b.y;
+}
+
+kar noktah_manhattan(a: Noktah, b: Noktah) -> adad {
+    ath mut dx = a.x - b.x;
+    ath mut dy = a.y - b.y;
+    agar dx < 0 { dx = 0 - dx; }
+    agar dy < 0 { dy = 0 - dy; }
+    chu dx + dy;
+}
+
+kar main() -> adad {
+    /* ---- create structs ---- */
+    ath mut p1 = Noktah { x: 3, y: 4 };
+    ath mut p2 = Noktah { x: 0, y: 0 };
+    noktah_print(p1);
+
+    /* ---- read fields ---- */
+    io.chhaap("p1.x = %d  p1.y = %d\n", p1.x, p1.y);
+
+    /* ---- mutable struct: field write ---- */
+    ath mut p3 = Noktah { x: 1, y: 1 };
+    p3.x = 10;
+    p3.y = 20;
+    noktah_print(p3);
+
+    /* ---- float struct ---- */
+    ath v1 = Vec2 { x: 3.0, y: 4.0 };
+    ath v2 = Vec2 { x: 1.0, y: 2.0 };
+    io.chhaap("len_sq(3,4) = %f\n", vec2_len_sq(v1));
+    io.chhaap("dot         = %f\n", vec2_dot(v1, v2));
+
+    /* ---- string struct ---- */
+    ath ahmad = Shakhs { naam: "Ahmad", umar: 25, qad: 5.9 };
+    io.chhaap("%s, age %d, height %f\n", ahmad.naam, ahmad.umar, ahmad.qad);
+
+    /* ---- nested struct ---- */
+    ath dara = Dara {
+        markaz:   Noktah { x: 0, y: 0 },
+        nishaana: Noktah { x: 5, y: 5 },
+    };
+    io.chhaap("manhattan dist = %d\n",
+        noktah_manhattan(dara.markaz, dara.nishaana));
+    io.chhaapln("This is a println equivalent");
+    /* ---- struct in array ---- */
+    ath pt1 = Noktah { x: 1, y: 2 };
+    ath pt2 = Noktah { x: 4, y: 5 };
+    ath points: [Noktah] = [pt1, pt2];
+    bar pt in points {
+        io.chhaap("  (%d, %d)\n", pt.x, pt.y);
+    }
+    io.chhaapln("End");
+
+    chu 0;
+}

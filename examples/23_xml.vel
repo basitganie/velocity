@@ -1,0 +1,200 @@
+anaw io;
+anaw xml;
+anaw memory;
+anaw lafz;
+
+/* -- SAX callbacks ------------------------------------------ */
+
+kar on_open(tag: lafz, attrs: adad, userdata: adad) -> adad {
+    io.chhaap("  open:  %s", tag);
+    ath mut n = memory.load64(attrs - 8);
+    ath mut i = 0;
+    yeli i < n {
+        io.chhaap(" %s=%s", memory.load64(attrs + i * 16), memory.load64(attrs + i * 16 + 8));
+        i += 1;
+    }
+    io.chhaap("\n");
+    chu 0;
+}
+
+kar on_close(tag: lafz, userdata: adad) -> adad {
+    io.chhaap("  close: %s\n", tag);
+    chu 0;
+}
+
+kar on_text(text: lafz, userdata: adad) -> adad {
+    io.chhaap("  text:  %s\n", text);
+    chu 0;
+}
+
+/* -- walk: depth-first print of all element nodes ----------- */
+
+kar walk(node: adad, depth: adad) -> khali {
+    agar xml.is_element(node) {
+        ath mut i = 0;
+        yeli i < depth {
+            io.chhaap("  ");
+            i += 1;
+        }
+        io.chhaap("<%s>", xml.tag(node));
+        ath mut n = xml.attr_count(node);
+        i = 0;
+        yeli i < n {
+            io.chhaap(" %s=%s", xml.attr_name(node, i), xml.attr_val(node, i));
+            i += 1;
+        }
+        io.chhaap("\n");
+    }
+    ath mut n = xml.child_count(node);
+    ath mut i = 0;
+    yeli i < n {
+        walk(xml.child(node, i), depth + 1);
+        i += 1;
+    }
+}
+
+/* -- text_of: text content of first direct child by tag ----- */
+
+kar text_of(node: adad, t: lafz) -> lafz {
+    ath c = xml.find(node, t);
+    agar c == 0 { chu ""; }
+    ath n = xml.child_count(c);
+    agar n == 0 { chu ""; }
+    ath ch = xml.child(c, 0);
+    agar xml.is_text(ch) { chu xml.text(ch); }
+    chu "";
+}
+/* -- main --------------------------------------------------- */
+
+kar main() -> adad {
+    /* 1. basic parse and navigation */
+    io.chhaap("--- DOM: basic ---\n");
+    ath src1 = io.file_read("/tmp/_xml1.xml");
+    ath doc  = xml.parse(src1);
+    agar doc == 0 {
+        io.chhaap("parse failed\n");
+        chu 1;
+    }
+    io.chhaap("root tag    : %s\n", xml.tag(doc));
+    io.chhaap("child count : %d\n", xml.child_count(doc));
+
+    ath book1 = xml.child(doc, 0);
+    io.chhaap("book[0] tag : %s\n", xml.tag(book1));
+    io.chhaap("book[0] id  : %s\n", xml.attr(book1, "id"));
+    io.chhaap("book[0] lang: %s\n", xml.attr(book1, "lang"));
+    io.chhaap("missing     : %s\n", xml.attr(book1, "missing"));
+
+    /* 2. text extraction */
+    io.chhaap("\n--- DOM: text ---\n");
+    io.chhaap("title  : %s\n", text_of(book1, "title"));
+    io.chhaap("author : %s\n", text_of(book1, "author"));
+    io.chhaap("year   : %s\n", text_of(book1, "year"));
+    ath book2 = xml.child(doc, 1);
+    io.chhaap("book[1] title: %s\n", text_of(book2, "title"));
+
+    /* 3. find / find_all */
+    io.chhaap("\n--- DOM: find ---\n");
+    ath found = xml.find(doc, "book");
+    agar found != 0 {
+        io.chhaap("find book: id=%s\n", xml.attr(found, "id"));
+    }
+    ath all = xml.find_all(doc, "book");
+    ath cnt = memory.load64(all - 8);
+    io.chhaap("find_all: %d books\n", cnt);
+    ath mut i = 0;
+    yeli i < cnt {
+        ath b = memory.load64(all + i * 8);
+        io.chhaap("  [%d] id=%s title=%s\n",
+            i, xml.attr(b, "id"), text_of(b, "title"));
+        i += 1;
+    }
+
+    /* 4. attribute enumeration */
+    io.chhaap("\n--- DOM: attrs ---\n");
+    ath an = xml.attr_count(book1);
+    io.chhaap("book[0] has %d attrs\n", an);
+    i = 0;
+    yeli i < an {
+        io.chhaap("  %s = %s\n", xml.attr_name(book1, i), xml.attr_val(book1, i));
+        i += 1;
+    }
+
+    /* 5. node types */
+    io.chhaap("\n--- DOM: node types ---\n");
+    io.chhaap("doc is_element : %d\n", xml.is_element(doc));
+    io.chhaap("doc is_text    : %d\n", xml.is_text(doc));
+    ath tnode  = xml.find(book1, "title");
+    ath tchild = xml.child(tnode, 0);
+    io.chhaap("title is_element: %d\n", xml.is_element(tnode));
+    io.chhaap("text  is_text   : %d\n", xml.is_text(tchild));
+    io.chhaap("text  content   : %s\n", xml.text(tchild));
+
+    /* 6. walk */
+    io.chhaap("\n--- DOM: walk ---\n");
+    walk(doc, 0);
+
+    /* 7. stringify */
+    io.chhaap("\n--- DOM: stringify ---\n");
+    io.chhaap("%s\n", xml.stringify(book1));
+
+    xml.free(doc);
+
+    /* 8. self-closing tags */
+    io.chhaap("--- DOM: self-closing ---\n");
+    ath src2 = io.file_read("/tmp/_xml2.xml");
+    ath cfg  = xml.parse(src2);
+    ath dbg  = xml.find(cfg, "debug");
+    io.chhaap("debug enabled : %s\n", xml.attr(dbg, "enabled"));
+    ath tmo  = xml.find(cfg, "timeout");
+    io.chhaap("timeout value : %s\n", xml.attr(tmo, "value"));
+    io.chhaap("debug children: %d\n", xml.child_count(dbg));
+    xml.free(cfg);
+
+    /* 9. declaration and comments */
+    io.chhaap("\n--- DOM: comments ---\n");
+    ath src3 = io.file_read("/tmp/_xml3.xml");
+    ath pvdb = xml.parse(src3);
+    agar pvdb != 0 {
+        ath pv = xml.find(pvdb, "proverb");
+        io.chhaap("lang    : %s\n", xml.attr(pv, "lang"));
+        io.chhaap("text    : %s\n", text_of(pv, "text"));
+        io.chhaap("meaning : %s\n", text_of(pv, "meaning"));
+        xml.free(pvdb);
+    }
+
+    /* 10. entities */
+    io.chhaap("\n--- DOM: entities ---\n");
+    ath src5 = io.file_read("/tmp/_xml5.xml");
+    ath msgd = xml.parse(src5);
+    ath msgt = xml.child(msgd, 0);
+    io.chhaap("text      : %s\n", xml.text(msgt));
+    io.chhaap("stringify : %s\n", xml.stringify(msgd));
+    xml.free(msgd);
+
+    /* 11. SAX */
+    io.chhaap("\n--- SAX ---\n");
+    ath mut open_fn:  kar(lafz, adad, adad) -> adad = &on_open;
+    ath mut close_fn: kar(lafz, adad)       -> adad = &on_close;
+    ath mut text_fn:  kar(lafz, adad)       -> adad = &on_text;
+    ath handler = memory.malloc(24);
+    memory.store64(handler,      open_fn);
+    memory.store64(handler +  8, close_fn);
+    memory.store64(handler + 16, text_fn);
+    ath src4 = io.file_read("/tmp/_xml4.xml");
+    ath serr = xml.sax_parse(src4, handler, 0);
+    io.chhaap("sax result: %d\n", serr);
+    memory.free(handler);
+
+    /* 12. error handling */
+    io.chhaap("\n--- DOM: errors ---\n");
+    ath bad1 = xml.parse("");
+    io.chhaap("empty src   : %d\n", bad1);
+    ath bad2 = xml.parse("<unclosed>");
+    io.chhaap("unclosed    : %d\n", bad2);
+    agar bad2 != 0 {
+        io.chhaap("partial tag : %s\n", xml.tag(bad2));
+        xml.free(bad2);
+    }
+    io.chhaap("\nDone.\n");
+    chu 0;
+}

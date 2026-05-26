@@ -1,0 +1,60 @@
+/* Test: raylib 3D API function signatures compile correctly
+   No window required — just verifying the module API resolves at codegen level */
+anaw raylib;
+anaw io;
+
+kar camera_setup() -> adad {
+    /* camera3D: pointer/handle, mode = CAMERA_FREE */
+    ath mode: adad = CAMERA_FREE;
+    ath proj: adad = CAMERA_PERSPECTIVE;
+    chu mode | proj;
+}
+
+kar mesh_gen_test() -> adad {
+    /* Mesh gen functions return adad (handle) */
+    ath cube_mesh: adad = gen_mesh_cube(2.0, 2.0, 2.0);
+    ath sph_mesh:  adad = gen_mesh_sphere(1.0, 16, 16);
+    ath cyl_mesh:  adad = gen_mesh_cylinder(0.5, 2.0, 12);
+    ath cne_mesh:  adad = gen_mesh_cone(0.5, 2.0, 12);
+    ath tor_mesh:  adad = gen_mesh_torus(0.5, 1.5, 16, 16);
+    ath pln_mesh:  adad = gen_mesh_plane(4.0, 4.0, 4, 4);
+    chu cube_mesh;
+}
+
+kar shader_test() -> adad {
+    ath mode: adad = SHADER_LOC_MATRIX_MVP;
+    ath uniform_float: adad = SHADER_UNIFORM_FLOAT;
+    ath uniform_vec3:  adad = SHADER_UNIFORM_VEC3;
+    ath mat_albedo:    adad = MATERIAL_MAP_ALBEDO;
+    ath mat_normal:    adad = MATERIAL_MAP_NORMAL;
+    chu mode;
+}
+
+kar collision_3d_consts() -> adad {
+    /* Just test that 3D collision-related constants exist */
+    ath sphere_r: ashari = 1.0;
+    ath box_min_x: ashari = -1.0;
+    ath box_max_x: ashari = 1.0;
+    chu 1;
+}
+
+kar main() -> adad {
+    ath cam_result:    adad = camera_setup();
+    ath mesh_result:   adad = mesh_gen_test();
+    ath shader_result: adad = shader_test();
+    ath col_result:    adad = collision_3d_consts();
+
+    io.println("raylib 3D API constants OK");
+    io.print(cam_result);
+    io.print(shader_result);
+
+    /* CAMERA mode constants */
+    ath c0: adad = CAMERA_CUSTOM;
+    ath c1: adad = CAMERA_FREE;
+    ath c2: adad = CAMERA_ORBITAL;
+    ath c3: adad = CAMERA_FIRST_PERSON;
+    ath c4: adad = CAMERA_THIRD_PERSON;
+    io.print(c0); io.print(c1); io.print(c2); io.print(c3); io.print(c4);
+
+    chu 0;
+}

@@ -1,0 +1,61 @@
+/* Test: raylib module constants and color helpers — compile-only (no display needed) */
+anaw raylib;
+anaw io;
+
+kar main() -> adad {
+    /* Key constants */
+    ath k_esc: adad = KEY_ESCAPE;
+    ath k_a:   adad = KEY_A;
+    ath k_spc: adad = KEY_SPACE;
+    ath k_f1:  adad = KEY_F1;
+
+    /* Mouse constants */
+    ath mb_left:  adad = MOUSE_BUTTON_LEFT;
+    ath mb_right: adad = MOUSE_BUTTON_RIGHT;
+    ath mb_mid:   adad = MOUSE_BUTTON_MIDDLE;
+
+    /* Gamepad constants */
+    ath gp_a: adad = GAMEPAD_BUTTON_RIGHT_FACE_DOWN;
+    ath gp_b: adad = GAMEPAD_BUTTON_RIGHT_FACE_RIGHT;
+
+    /* Window flags */
+    ath fl_vs: adad = FLAG_VSYNC_HINT;
+    ath fl_rs: adad = FLAG_WINDOW_RESIZABLE;
+
+    /* Blend modes */
+    ath bl_al: adad = BLEND_ALPHA;
+    ath bl_add: adad = BLEND_ADDITIVE;
+
+    /* Camera modes */
+    ath cam_free: adad = CAMERA_FREE;
+    ath cam_orb:  adad = CAMERA_ORBITAL;
+    ath cam_fp:   adad = CAMERA_FIRST_PERSON;
+    ath cam_tp:   adad = CAMERA_THIRD_PERSON;
+    ath cam_proj: adad = CAMERA_PERSPECTIVE;
+    ath cam_orth: adad = CAMERA_ORTHOGRAPHIC;
+
+    /* Texture filter */
+    ath tf_pt:  adad = TEXTURE_FILTER_POINT;
+    ath tf_bil: adad = TEXTURE_FILTER_BILINEAR;
+
+    /* Shader loc */
+    ath sl_mvp: adad = SHADER_LOC_MATRIX_MVP;
+    ath sl_dif: adad = SHADER_LOC_COLOR_DIFFUSE;
+
+    /* Material map */
+    ath mm_alb: adad = MATERIAL_MAP_ALBEDO;
+    ath mm_nrm: adad = MATERIAL_MAP_NORMAL;
+
+    /* Gesture flags */
+    ath gs_tap: adad = GESTURE_TAP;
+    ath gs_drg: adad = GESTURE_DRAG;
+
+    io.println("raylib constants OK");
+    io.print(k_esc);
+    io.print(mb_left);
+    io.print(cam_free);
+    io.print(fl_vs);
+    io.print(sl_mvp);
+
+    chu 0;
+}

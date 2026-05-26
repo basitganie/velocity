@@ -1,0 +1,19 @@
+anaw io::chhaap;
+anaw io::chhaap;
+
+saabit ERR = 1;
+bina Failure{
+    code: adad;
+    log: lafz;
+}
+kar main() -> adad {
+    ath err: Failure = Failure{code: 202, log: "failed"}; 
+    chhaap("selective import works\n");
+    koshish{
+        trayith err;
+        chhaapln("second function");
+    }ratt(e){
+        io.debug(e);
+    }
+    chu 0;
+}

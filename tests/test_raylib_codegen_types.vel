@@ -1,0 +1,29 @@
+/* Test: raylib module type-inference (codegen signatures) — all functions resolve OK */
+anaw raylib;
+anaw io;
+
+kar main() -> adad {
+    /* Window query functions return adad */
+    ath w:   adad = get_screen_width();
+    ath h:   adad = get_screen_height();
+    ath rw:  adad = get_render_width();
+    ath rh:  adad = get_render_height();
+    ath mc:  adad = get_monitor_count();
+    ath cm:  adad = get_current_monitor();
+    ath fps: adad = get_fps();
+
+    /* Timing returns ashari */
+    ath ft:  ashari = get_frame_time();
+    ath gt:  ashari = get_time();
+
+    /* Random returns adad */
+    ath rv: adad = get_random_value(1, 7);
+
+    /* These calls prove codegen resolves these as raylib functions */
+    io.println("raylib type inference OK");
+    io.print(w);
+    io.print(h);
+    io.print(fps);
+    io.print(rv);
+    chu 0;
+}

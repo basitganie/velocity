@@ -1,0 +1,86 @@
+/* ============================================================
+   18_system.vel — system Module: Shell, Env, Args, FS
+   Run: ./vel examples/18_system.vel -o /tmp/sys_ex && /tmp/sys_ex
+   ============================================================
+
+   system.cmd(command)      — run shell, capture stdout -> lafz
+   system.run(command)      — run shell, return exit code
+   system.sh(command)       — alias for cmd
+   system.ok(command)       — returns 1 if exit 0
+   system.exit(code)        — exit process
+   system.getenv(key)       — get env var (raw, may be 0)
+   system.getenv_safe(key)  — get env var or ""
+   system.argc()            — argument count
+   system.argv(i)           — argument string at index i
+
+   Filesystem (Linux):
+   system.getcwd()          — current working directory
+   system.chdir(path)       — change directory (0=ok)
+   system.mkdir(path)       — create directory
+   system.exists(path)      — 1 if path exists
+   system.rm(path)          — remove file
+
+   OS info:
+   system.getpid()          — process id
+   system.getppid()         — parent process id
+   system.uname()           — OS name string
+   system.time_ms()         — current time in milliseconds
+   ============================================================ */
+
+anaw io;
+anaw system;
+
+kar main() -> adad {
+    /* ---- shell commands ---- */
+    io.chhaap("Start\n");
+    io.chhaap("=== shell ===\n");
+    ath who  = system.cmd("whoami");
+    # Windows `date` is interactive (will hang waiting for input).
+    # Use a non-interactive command that works on both Windows and Linux.
+    ath date = system.cmd("date");
+    io.chhaap("user : %s\n", who);
+    io.chhaap("date : %s\n", date);
+
+    ath ok   = system.ok("echo OK");
+    io.chhaap("echo OK exit code==0: %d\n", ok);
+
+    ath ec   = system.run("true");
+    io.chhaap("true exit code: %d\n", ec);
+
+    /* ---- environment ---- */
+    io.chhaap("\n=== env ===\n");
+    ath home = system.getenv_safe("HOME");
+    ath path = system.getenv_safe("SHELL");
+    io.chhaap("HOME  = %s\n", home);
+    io.chhaap("SHELL = %s\n", path);
+
+    ath missing = system.getenv_safe("VEL_MISSING_VAR_XYZ");
+    io.chhaap("missing = '%s'\n", missing);   /* empty string */
+
+    /* ---- process info ---- */
+    io.chhaap("\n=== process ===\n");
+    io.chhaap("pid   = %d\n", system.getpid());
+    io.chhaap("ppid  = %d\n", system.getppid());
+    io.chhaap("argc  = %d\n", system.argc());
+    io.chhaap("argv0 = %s\n", system.argv(0));
+
+    /* ---- OS info ---- */
+    io.chhaap("\n=== OS ===\n");
+    ath uname = system.uname();
+    io.chhaap("uname = %s\n", uname);
+
+    /* ---- filesystem ---- */
+    io.chhaap("\n=== filesystem ===\n");
+    ath cwd = system.getcwd();
+    io.chhaap("cwd   = %s\n", cwd);
+
+    # NOTE: On Windows, mkdir/exists/getcwd/rm may be stubbed depending on build.
+    ath dir = "vel_sys_test_dir";
+    ath mkr = system.mkdir(dir);
+    io.chhaap("mkdir = %d\n", mkr);
+    io.chhaap("exists= %b\n", system.exists(dir));
+    system.rm(dir);
+    io.chhaap("after rm: %b\n", system.exists(dir));
+    io.chhaap("Done\n");
+    chu 0;
+}

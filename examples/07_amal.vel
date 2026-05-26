@@ -1,0 +1,134 @@
+/* ============================================================
+   07_amal.vel — Impl Blocks (amal) — Methods on Structs
+   Run: ./vel examples/07_amal.vel -o /tmp/amal && /tmp/amal
+   ============================================================
+
+   Syntax:
+     amal StructName {
+         kar method(self, ...) -> ReturnType { }
+         kar mutating(mut self) -> khali { self.field = ...; }
+     }
+     instance.method(args)
+
+   Notes:
+     • self is passed as a pointer — mutations always propagate
+     • Use 'mut self' to signal intent (same codegen either way)
+     • All methods need an explicit -> return type (khali for void)
+   ============================================================ */
+
+anaw io;
+
+/* ---- Counter ---- */
+bina Counter {
+    val: adad,
+    step: adad,
+}
+
+amal Counter {
+    kar get(self) -> adad {
+        chu self.val;
+    }
+    kar hadsa(mut self) -> khali {
+        self.val = self.val + self.step;
+    }
+    kar riset(mut self) -> khali {
+        self.val = 0;
+    }
+    kar set_step(mut self, s: adad) -> khali {
+        self.step = s;
+    }
+}
+
+/* ---- Vec2 with methods ---- */
+bina Vec2 {
+    x: ashari,
+    y: ashari,
+}
+
+amal Vec2 {
+    kar len_sq(self) -> ashari {
+        chu self.x * self.x + self.y * self.y;
+    }
+    kar dot(self, other: Vec2) -> ashari {
+        chu self.x * other.x + self.y * other.y;
+    }
+    kar scale(mut self, factor: ashari) -> khali {
+        self.x = self.x * factor;
+        self.y = self.y * factor;
+    }
+    kar print(self) -> khali {
+        io.chhaap("Vec2(%f, %f)\n", self.x, self.y);
+    }
+}
+
+/* ---- Stack (fixed-size, 8 elements) ---- */
+bina Stack {
+    data:  [adad],
+    top:   adad,
+}
+
+amal Stack {
+    kar push(mut self, val: adad) -> khali {
+        self.data[self.top] = val;
+        self.top = self.top + 1;
+    }
+    kar pop(mut self) -> adad {
+        self.top = self.top - 1;
+        chu self.data[self.top];
+    }
+    kar peek(self) -> adad {
+        chu self.data[self.top - 1];
+    }
+    kar is_empty(self) -> bool {
+        chu self.top == 0;
+    }
+    kar size(self) -> adad {
+        chu self.top;
+    }
+}
+
+kar main() -> adad {
+    /* ---- Counter ---- */
+    ath mut c = Counter { val: 0, step: 1 };
+    c.hadsa();
+    c.hadsa();
+    c.hadsa();
+    io.chhaap("counter = %d\n", c.get());   /* 3 */
+
+    c.set_step(5);
+    c.hadsa();
+    io.chhaap("counter = %d\n", c.get());   /* 8 */
+
+    c.riset();
+    io.chhaap("after reset = %d\n", c.get()); /* 0 */
+
+    /* ---- Vec2 ---- */
+    ath mut v = Vec2 { x: 3.0, y: 4.0 };
+    v.print();
+    io.chhaap("len_sq = %f\n", v.len_sq());   /* 25 */
+
+    ath w = Vec2 { x: 1.0, y: 2.0 };
+    io.chhaap("dot    = %f\n", v.dot(w));
+
+    v.scale(2.0);
+    v.print();   /* Vec2(6, 8) */
+
+    /* ---- Stack ---- */
+    ath mut stk = Stack {
+        data: [0, 0, 0, 0, 0, 0, 0, 0],
+        top: 0,
+    };
+
+    stk.push(10);
+    stk.push(20);
+    stk.push(30);
+    io.chhaap("peek  = %d\n", stk.peek());   /* 30 */
+    io.chhaap("size  = %d\n", stk.size());   /* 3  */
+    io.chhaap("pop   = %d\n", stk.pop());    /* 30 */
+    io.chhaap("pop   = %d\n", stk.pop());    /* 20 */
+    io.chhaap("empty = %d\n", stk.is_empty()); /* 0 */
+    stk.pop();
+    io.chhaap("empty = %d\n", stk.is_empty()); /* 1 */
+
+    chu 0;
+}

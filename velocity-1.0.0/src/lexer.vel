@@ -1,0 +1,922 @@
+/*
+ * vel_lexer.vel  —  Complete lexer for the Velocity self-hosting compiler.
+ *
+ * Faithful translation of lexer.c (Kashmiri Edition v2) into Velocity.
+ * Handles every token type the original C compiler produces:
+ *   integers (decimal, hex 0x, binary 0b, octal 0o), floats, strings,
+ *   character literals, identifiers, all keywords (Kashmiri + English aliases),
+ *   all operators and punctuation, block and line comments.
+ *
+ * Keywords in this file (Kashmiri Edition):
+ *   kar=function  ath=let  mut=mutable  chu=return   bina=struct
+ *   agar=if       nate=else  yeli=while  bar=for      poz=true
+ *   apuz=false    khali=void  anaw=import  wa=&&  ya=||  phutraw=break
+ *   pakh=continue  saabit=const
+ *
+ * Dependencies:  anaw io;  anaw memory;
+ */
+
+
+/* ================================================================
+ * Constants (from shared types — injected locally for velc compat)
+ * ================================================================ */
+saabit MAX_TOKENS_BUF = 65536;
+saabit MAX_TOKEN_LEN = 504;
+saabit TOKEN_SIZE = 528;
+saabit TOK_ADAD = 130;
+saabit TOK_AGAR = 105;
+saabit TOK_AMAL = 116;
+saabit TOK_AMP = 20;
+saabit TOK_AMP_ASSIGN = 45;
+saabit TOK_ANAW = 114;
+saabit TOK_APPEND = 123;
+saabit TOK_APUZ = 141;
+saabit TOK_ARROW = 60;
+saabit TOK_AS = 125;
+saabit TOK_ASHARI = 134;
+saabit TOK_ASHARI32 = 135;
+saabit TOK_ASSIGN = 30;
+saabit TOK_AT = 67;
+saabit TOK_ATH = 103;
+saabit TOK_BANG = 28;
+saabit TOK_BAR = 108;
+saabit TOK_BINA = 115;
+saabit TOK_BINARY = 5;
+saabit TOK_BOOL_KW = 136;
+saabit TOK_BREAK = 112;
+saabit TOK_BY = 110;
+saabit TOK_CARET = 22;
+saabit TOK_CARET_ASSIGN = 47;
+saabit TOK_CATCH = 120;
+saabit TOK_CHU = 102;
+saabit TOK_COLON = 57;
+saabit TOK_COMMA = 59;
+saabit TOK_CONTINUE = 113;
+saabit TOK_DAMP = 26;
+saabit TOK_DCOLON = 58;
+saabit TOK_DOT = 61;
+saabit TOK_DOTDOT = 62;
+saabit TOK_DOTDOTEQ = 63;
+saabit TOK_DPIPE = 27;
+saabit TOK_DQUESTION = 66;
+saabit TOK_EOF = 99;
+saabit TOK_EQ = 31;
+saabit TOK_ERROR = 100;
+saabit TOK_FLOAT = 1;
+saabit TOK_GE = 36;
+saabit TOK_GT = 35;
+saabit TOK_HARF = 133;
+saabit TOK_HEX = 4;
+saabit TOK_IDENTIFIER = 3;
+saabit TOK_IN = 109;
+saabit TOK_INTEGER = 0;
+saabit TOK_KAR = 101;
+saabit TOK_LBRACE = 52;
+saabit TOK_LBRACKET = 54;
+saabit TOK_LE = 34;
+saabit TOK_LPAREN = 50;
+saabit TOK_LSHIFT = 24;
+saabit TOK_LT = 33;
+saabit TOK_MINUS = 11;
+saabit TOK_MINUS_ASSIGN = 41;
+saabit TOK_MUT_KW = 104;
+saabit TOK_NATE = 106;
+saabit TOK_NE = 32;
+saabit TOK_NULL_KW = 142;
+saabit TOK_OCTAL = 6;
+saabit TOK_PANIC_KW = 121;
+saabit TOK_PERCENT = 14;
+saabit TOK_PERCENT_ASSIGN = 44;
+saabit TOK_PIPE = 21;
+saabit TOK_PIPE_ASSIGN = 46;
+saabit TOK_PLUS = 10;
+saabit TOK_PLUS_ASSIGN = 40;
+saabit TOK_POZ = 140;
+saabit TOK_QUESTION = 65;
+saabit TOK_RBRACE = 53;
+saabit TOK_RBRACKET = 55;
+saabit TOK_RPAREN = 51;
+saabit TOK_RSHIFT = 25;
+saabit TOK_SAABIT_KW = 124;
+saabit TOK_SEMICOLON = 56;
+saabit TOK_SHL_ASSIGN = 48;
+saabit TOK_SHR_ASSIGN = 49;
+saabit TOK_SLASH = 13;
+saabit TOK_SLASH_ASSIGN = 43;
+saabit TOK_STAR = 12;
+saabit TOK_STAR_ASSIGN = 42;
+saabit TOK_STEP_KW = 111;
+saabit TOK_STRING = 2;
+saabit TOK_TADAD = 118;
+saabit TOK_THROW = 122;
+saabit TOK_TILDE = 23;
+saabit TOK_TRY = 119;
+saabit TOK_UADAD = 131;
+saabit TOK_UADAD8 = 132;
+saabit TOK_UNDERSCORE = 68;
+saabit TOK_UNION_KW = 117;
+saabit TOK_VOID_KW = 137;
+saabit TOK_YELI = 107;
+
+
+
+anaw io;
+anaw memory;
+
+/* ================================================================
+ * Token type constants  (mirror velocity.h VelTokenType)
+ * ================================================================ */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ================================================================
+ * Token struct  (fixed 528 bytes: 2×adad header + 512 char value)
+ * ================================================================ */
+bina Token {
+    tok_type: adad,
+    line:     adad,
+    col:      adad,
+    value:    [uadad8; 512]
+}
+
+
+
+/* ================================================================
+ * Lexer struct
+ * ================================================================ */
+bina Lexer {
+    source:   adad,   /* pointer to null-terminated source string */
+    pos:      adad,   /* current byte position                    */
+    line:     adad,   /* current line (1-based)                   */
+    col:      adad    /* current column (1-based)                 */
+}
+
+/* ================================================================
+ * Lexer helpers
+ * ================================================================ */
+
+kar lexer_init(src: adad) -> Lexer {
+    ath lex: Lexer = Lexer { source: src, pos: 0, line: 1, col: 1 };
+    chu lex;
+}
+
+kar lexer_cur(&lex: Lexer) -> adad {
+    chu memory.load8(lex.source + lex.pos) as adad;
+}
+
+kar lexer_peek(&lex: Lexer, offset: adad) -> adad {
+    chu memory.load8(lex.source + lex.pos + offset) as adad;
+}
+
+kar lexer_advance(&lex: Lexer) -> khali {
+    ath ch: adad = memory.load8(lex.source + lex.pos) as adad;
+    agar ch == 10 {   /* newline */
+        lex.line += 1;
+        lex.col = 1;
+    } nate {
+        lex.col += 1;
+    }
+    lex.pos += 1;
+}
+
+/* ================================================================
+ * Character classification helpers
+ * ================================================================ */
+
+kar is_digit(c: adad) -> adad {
+    chu (c >= 48 wa c <= 57) as adad;   /* '0'..'9' */
+}
+
+kar is_hex_digit(c: adad) -> adad {
+    agar c >= 48 wa c <= 57  { chu 1; }
+    agar c >= 65 wa c <= 70  { chu 1; }   /* 'A'..'F' */
+    agar c >= 97 wa c <= 102 { chu 1; }   /* 'a'..'f' */
+    chu 0;
+}
+
+kar is_alpha(c: adad) -> adad {
+    agar c >= 65 wa c <= 90  { chu 1; }   /* 'A'..'Z' */
+    agar c >= 97 wa c <= 122 { chu 1; }   /* 'a'..'z' */
+    chu 0;
+}
+
+kar is_alnum(c: adad) -> adad {
+    agar is_alpha(c) { chu 1; }
+    agar is_digit(c) { chu 1; }
+    chu 0;
+}
+
+kar is_space(c: adad) -> adad {
+    agar c == 32 ya c == 9 ya c == 10 ya c == 13 ya c == 12 ya c == 11 {
+        chu 1;
+    }
+    chu 0;
+}
+
+/* ================================================================
+ * Skip whitespace and comments
+ * ================================================================ */
+kar lexer_skip_ws(&lex: Lexer) -> khali {
+    yeli poz {
+        ath c: adad = lexer_cur(&lex);
+
+        /* whitespace */
+        agar is_space(c) {
+            lexer_advance(&lex);
+            pakh;
+        }
+
+        /* # line comment */
+        agar c == 35 {
+            yeli lexer_cur(&lex) != 0 wa lexer_cur(&lex) != 10 {
+                lexer_advance(&lex);
+            }
+            pakh;
+        }
+
+        /* // line comment */
+        agar c == 47 wa lexer_peek(&lex, 1) == 47 {
+            lexer_advance(&lex);
+            lexer_advance(&lex);
+            yeli lexer_cur(&lex) != 0 wa lexer_cur(&lex) != 10 {
+                lexer_advance(&lex);
+            }
+            pakh;
+        }
+
+        /* block comment */
+        agar c == 47 wa lexer_peek(&lex, 1) == 42 {
+            lexer_advance(&lex);
+            lexer_advance(&lex);
+            yeli lexer_cur(&lex) != 0 {
+                agar lexer_cur(&lex) == 42 wa lexer_peek(&lex, 1) == 47 {
+                    lexer_advance(&lex);
+                    lexer_advance(&lex);
+                    phutraw;
+                }
+                lexer_advance(&lex);
+            }
+            pakh;
+        }
+
+        phutraw;
+    }
+}
+
+/* ================================================================
+ * Token value helpers — write into token.value (a [uadad8; 512])
+ * We use the token_ptr (raw adad to the Token struct) approach so we
+ * can write directly into the value buffer.
+ *
+ * Token layout:  tok_type(8) + line(8) + col(8) + value[512]
+ * so value starts at byte offset 24.
+ * ================================================================ */
+saabit TOK_VALUE_OFFSET = 24;
+
+kar tok_set_type(tok_ptr: adad, t: adad) -> khali {
+    memory.store8(tok_ptr, t);
+}
+kar tok_set_line(tok_ptr: adad, l: adad) -> khali {
+    memory.store8(tok_ptr + 8, l);
+}
+kar tok_set_col(tok_ptr: adad, c: adad) -> khali {
+    memory.store8(tok_ptr + 16, c);
+}
+kar tok_get_type(tok_ptr: adad) -> adad {
+    chu memory.load8(tok_ptr);
+}
+kar tok_val_ptr(tok_ptr: adad) -> adad {
+    chu tok_ptr + TOK_VALUE_OFFSET;
+}
+kar tok_val_char(tok_ptr: adad, i: adad) -> adad {
+    chu memory.load8(tok_ptr + TOK_VALUE_OFFSET + i) as adad;
+}
+kar tok_val_set(tok_ptr: adad, i: adad, ch: adad) -> khali {
+    memory.store8(tok_ptr + TOK_VALUE_OFFSET + i, ch as uadad8);
+}
+
+/* ================================================================
+ * Number lexer — decimal, float, hex, binary, octal
+ * ================================================================ */
+kar read_number(tok_ptr: adad, &lex: Lexer) -> khali {
+    tok_set_line(tok_ptr, lex.line);
+    tok_set_col(tok_ptr,  lex.col);
+    ath mut i: adad = 0;
+    ath mut is_float: adad = 0;
+
+    /* hex 0x / 0X */
+    agar lexer_cur(&lex) == 48 wa
+         (lexer_peek(&lex, 1) == 120 ya lexer_peek(&lex, 1) == 88) {
+        lexer_advance(&lex);  /* '0' */
+        lexer_advance(&lex);  /* 'x' */
+        yeli is_hex_digit(lexer_cur(&lex)) wa i < MAX_TOKEN_LEN - 1 {
+            tok_val_set(tok_ptr, i, lexer_cur(&lex));
+            i += 1;
+            lexer_advance(&lex);
+        }
+        tok_val_set(tok_ptr, i, 0);
+        tok_set_type(tok_ptr, TOK_HEX);
+        chu;
+    }
+
+    /* binary 0b / 0B */
+    agar lexer_cur(&lex) == 48 wa
+         (lexer_peek(&lex, 1) == 98 ya lexer_peek(&lex, 1) == 66) {
+        lexer_advance(&lex);  /* '0' */
+        lexer_advance(&lex);  /* 'b' */
+        yeli (lexer_cur(&lex) == 48 ya lexer_cur(&lex) == 49) wa i < MAX_TOKEN_LEN - 1 {
+            tok_val_set(tok_ptr, i, lexer_cur(&lex));
+            i += 1;
+            lexer_advance(&lex);
+        }
+        tok_val_set(tok_ptr, i, 0);
+        tok_set_type(tok_ptr, TOK_BINARY);
+        chu;
+    }
+
+    /* octal 0o / 0O */
+    agar lexer_cur(&lex) == 48 wa
+         (lexer_peek(&lex, 1) == 111 ya lexer_peek(&lex, 1) == 79) {
+        lexer_advance(&lex);  /* '0' */
+        lexer_advance(&lex);  /* 'o' */
+        yeli lexer_cur(&lex) >= 48 wa lexer_cur(&lex) <= 55 wa i < MAX_TOKEN_LEN - 1 {
+            tok_val_set(tok_ptr, i, lexer_cur(&lex));
+            i += 1;
+            lexer_advance(&lex);
+        }
+        tok_val_set(tok_ptr, i, 0);
+        tok_set_type(tok_ptr, TOK_OCTAL);
+        chu;
+    }
+
+    /* decimal integer or float */
+    yeli is_digit(lexer_cur(&lex)) wa i < MAX_TOKEN_LEN - 1 {
+        tok_val_set(tok_ptr, i, lexer_cur(&lex));
+        i += 1;
+        lexer_advance(&lex);
+    }
+
+    /* float: '.' followed by digit (not '..') */
+    agar lexer_cur(&lex) == 46 wa lexer_peek(&lex, 1) != 46 wa i < MAX_TOKEN_LEN - 1 {
+        is_float = 1;
+        tok_val_set(tok_ptr, i, 46);  /* '.' */
+        i += 1;
+        lexer_advance(&lex);
+        yeli is_digit(lexer_cur(&lex)) wa i < MAX_TOKEN_LEN - 1 {
+            tok_val_set(tok_ptr, i, lexer_cur(&lex));
+            i += 1;
+            lexer_advance(&lex);
+        }
+    }
+
+    /* exponent e / E */
+    agar (lexer_cur(&lex) == 101 ya lexer_cur(&lex) == 69) wa i < MAX_TOKEN_LEN - 1 {
+        is_float = 1;
+        tok_val_set(tok_ptr, i, lexer_cur(&lex));
+        i += 1;
+        lexer_advance(&lex);
+        agar (lexer_cur(&lex) == 43 ya lexer_cur(&lex) == 45) wa i < MAX_TOKEN_LEN - 1 {
+            tok_val_set(tok_ptr, i, lexer_cur(&lex));
+            i += 1;
+            lexer_advance(&lex);
+        }
+        yeli is_digit(lexer_cur(&lex)) wa i < MAX_TOKEN_LEN - 1 {
+            tok_val_set(tok_ptr, i, lexer_cur(&lex));
+            i += 1;
+            lexer_advance(&lex);
+        }
+    }
+
+    tok_val_set(tok_ptr, i, 0);
+    agar is_float {
+        tok_set_type(tok_ptr, TOK_FLOAT);
+    } nate {
+        tok_set_type(tok_ptr, TOK_INTEGER);
+    }
+}
+
+/* ================================================================
+ * String lexer — handles escape sequences
+ * ================================================================ */
+kar read_string(tok_ptr: adad, &lex: Lexer) -> khali {
+    tok_set_line(tok_ptr, lex.line);
+    tok_set_col(tok_ptr,  lex.col);
+    lexer_advance(&lex);  /* opening " */
+    ath mut i: adad = 0;
+    yeli lexer_cur(&lex) != 34 wa lexer_cur(&lex) != 0 wa i < MAX_TOKEN_LEN - 1 {
+        ath ch: adad = lexer_cur(&lex);
+        agar ch == 92 {   /* backslash */
+            lexer_advance(&lex);
+            ath esc: adad = lexer_cur(&lex);
+            agar esc == 110  { tok_val_set(tok_ptr, i, 10);  }   /* \n */
+            nate agar esc == 116  { tok_val_set(tok_ptr, i, 9);   }   /* \t */
+            nate agar esc == 114  { tok_val_set(tok_ptr, i, 13);  }   /* \r */
+            nate agar esc == 92   { tok_val_set(tok_ptr, i, 92);  }   /* \\ */
+            nate agar esc == 34   { tok_val_set(tok_ptr, i, 34);  }   /* \" */
+            nate agar esc == 48   { tok_val_set(tok_ptr, i, 0);   }   /* \0 */
+            nate               { tok_val_set(tok_ptr, i, esc); }
+        } nate {
+            tok_val_set(tok_ptr, i, ch);
+        }
+        i += 1;
+        lexer_advance(&lex);
+    }
+    agar lexer_cur(&lex) != 34 {
+        io.chhaap("lexer: unterminated string literal at line %d\n", tok_set_line(tok_ptr, 0));
+    }
+    lexer_advance(&lex);  /* closing " */
+    tok_val_set(tok_ptr, i, 0);
+    tok_set_type(tok_ptr, TOK_STRING);
+}
+
+/* ================================================================
+ * Character literal  'x' → integer token
+ * ================================================================ */
+kar read_char_literal(tok_ptr: adad, &lex: Lexer) -> khali {
+    tok_set_line(tok_ptr, lex.line);
+    tok_set_col(tok_ptr,  lex.col);
+    lexer_advance(&lex);  /* opening ' */
+    ath mut val: adad = 0;
+    ath ch: adad = lexer_cur(&lex);
+    agar ch == 92 {   /* escape */
+        lexer_advance(&lex);
+        ath esc: adad = lexer_cur(&lex);
+        agar esc == 110 { val = 10; }
+        nate agar esc == 116 { val = 9; }
+        nate agar esc == 114 { val = 13; }
+        nate agar esc == 48  { val = 0; }
+        nate agar esc == 39  { val = 39; }
+        nate agar esc == 92  { val = 92; }
+        nate { val = esc; }
+        lexer_advance(&lex);
+    } nate {
+        val = ch;
+        lexer_advance(&lex);
+    }
+    /* closing ' */
+    agar lexer_cur(&lex) == 39 { lexer_advance(&lex); }
+
+    /* format val as decimal string into value buffer */
+    ath mut tmp: [uadad8; 32] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+                                  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    ath mut n: adad = 0;
+    ath mut v: adad = val;
+    agar v == 0 {
+        tok_val_set(tok_ptr, 0, 48);
+        tok_val_set(tok_ptr, 1, 0);
+    } nate {
+        yeli v > 0 {
+            tmp[n] = (v % 10 + 48) as uadad8;
+            n += 1;
+            v /= 10;
+        }
+        ath mut j: adad = 0;
+        yeli j < n {
+            tok_val_set(tok_ptr, j, tmp[n - 1 - j] as adad);
+            j += 1;
+        }
+        tok_val_set(tok_ptr, n, 0);
+    }
+    tok_set_type(tok_ptr, TOK_INTEGER);
+}
+
+/* ================================================================
+ * Keyword table — match identifier string to keyword token type.
+ * Returns TOK_IDENTIFIER if not a keyword.
+ * ================================================================ */
+kar keyword_lookup(val_ptr: adad) -> adad {
+    /* We compare strings manually since we're operating on raw adad pointers */
+
+    /* Helper: does val_ptr string equal literal? We check character by character. */
+    /* We define inline comparisons for every keyword. */
+
+    /* kar */
+    agar memory.load8(val_ptr)==107 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==114 wa memory.load8(val_ptr+3)==0 { chu TOK_KAR; }
+    /* chu / wapas */
+    agar memory.load8(val_ptr)==99 wa memory.load8(val_ptr+1)==104 wa memory.load8(val_ptr+2)==117 wa memory.load8(val_ptr+3)==0 { chu TOK_CHU; }
+    agar memory.load8(val_ptr)==119 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==112 wa memory.load8(val_ptr+3)==97 wa memory.load8(val_ptr+4)==115 wa memory.load8(val_ptr+5)==0 { chu TOK_CHU; }
+    /* ath */
+    agar memory.load8(val_ptr)==97 wa memory.load8(val_ptr+1)==116 wa memory.load8(val_ptr+2)==104 wa memory.load8(val_ptr+3)==0 { chu TOK_ATH; }
+    /* mut */
+    agar memory.load8(val_ptr)==109 wa memory.load8(val_ptr+1)==117 wa memory.load8(val_ptr+2)==116 wa memory.load8(val_ptr+3)==0 { chu TOK_MUT_KW; }
+    /* agar */
+    agar memory.load8(val_ptr)==97 wa memory.load8(val_ptr+1)==103 wa memory.load8(val_ptr+2)==97 wa memory.load8(val_ptr+3)==114 wa memory.load8(val_ptr+4)==0 { chu TOK_AGAR; }
+    /* nate */
+    agar memory.load8(val_ptr)==110 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==116 wa memory.load8(val_ptr+3)==101 wa memory.load8(val_ptr+4)==0 { chu TOK_NATE; }
+    /* yeli */
+    agar memory.load8(val_ptr)==121 wa memory.load8(val_ptr+1)==101 wa memory.load8(val_ptr+2)==108 wa memory.load8(val_ptr+3)==105 wa memory.load8(val_ptr+4)==0 { chu TOK_YELI; }
+    /* bar / dohraw */
+    agar memory.load8(val_ptr)==98 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==114 wa memory.load8(val_ptr+3)==0 { chu TOK_BAR; }
+    agar memory.load8(val_ptr)==100 wa memory.load8(val_ptr+1)==111 wa memory.load8(val_ptr+2)==104 wa memory.load8(val_ptr+3)==114 wa memory.load8(val_ptr+4)==97 wa memory.load8(val_ptr+5)==119 wa memory.load8(val_ptr+6)==0 { chu TOK_BAR; }
+    /* in / manz */
+    agar memory.load8(val_ptr)==105 wa memory.load8(val_ptr+1)==110 wa memory.load8(val_ptr+2)==0 { chu TOK_IN; }
+    agar memory.load8(val_ptr)==109 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==110 wa memory.load8(val_ptr+3)==122 wa memory.load8(val_ptr+4)==0 { chu TOK_IN; }
+    /* by */
+    agar memory.load8(val_ptr)==98 wa memory.load8(val_ptr+1)==121 wa memory.load8(val_ptr+2)==0 { chu TOK_BY; }
+    /* jadh (step) */
+    agar memory.load8(val_ptr)==106 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==100 wa memory.load8(val_ptr+3)==104 wa memory.load8(val_ptr+4)==0 { chu TOK_STEP_KW; }
+    /* break / phutraw */
+    agar memory.load8(val_ptr)==98 wa memory.load8(val_ptr+1)==114 wa memory.load8(val_ptr+2)==101 wa memory.load8(val_ptr+3)==97 wa memory.load8(val_ptr+4)==107 wa memory.load8(val_ptr+5)==0 { chu TOK_BREAK; }
+    agar memory.load8(val_ptr)==112 wa memory.load8(val_ptr+1)==104 wa memory.load8(val_ptr+2)==117 wa memory.load8(val_ptr+3)==116 wa memory.load8(val_ptr+4)==114 wa memory.load8(val_ptr+5)==97 wa memory.load8(val_ptr+6)==119 wa memory.load8(val_ptr+7)==0 { chu TOK_BREAK; }
+    /* continue / pakh */
+    agar memory.load8(val_ptr)==99 wa memory.load8(val_ptr+1)==111 wa memory.load8(val_ptr+2)==110 wa memory.load8(val_ptr+3)==116 wa memory.load8(val_ptr+4)==105 wa memory.load8(val_ptr+5)==110 wa memory.load8(val_ptr+6)==117 wa memory.load8(val_ptr+7)==101 wa memory.load8(val_ptr+8)==0 { chu TOK_CONTINUE; }
+    agar memory.load8(val_ptr)==112 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==107 wa memory.load8(val_ptr+3)==104 wa memory.load8(val_ptr+4)==0 { chu TOK_CONTINUE; }
+    /* anaw */
+    agar memory.load8(val_ptr)==97 wa memory.load8(val_ptr+1)==110 wa memory.load8(val_ptr+2)==97 wa memory.load8(val_ptr+3)==119 wa memory.load8(val_ptr+4)==0 { chu TOK_ANAW; }
+    /* bina */
+    agar memory.load8(val_ptr)==98 wa memory.load8(val_ptr+1)==105 wa memory.load8(val_ptr+2)==110 wa memory.load8(val_ptr+3)==97 wa memory.load8(val_ptr+4)==0 { chu TOK_BINA; }
+    /* amal */
+    agar memory.load8(val_ptr)==97 wa memory.load8(val_ptr+1)==109 wa memory.load8(val_ptr+2)==97 wa memory.load8(val_ptr+3)==108 wa memory.load8(val_ptr+4)==0 { chu TOK_AMAL; }
+    /* union */
+    agar memory.load8(val_ptr)==117 wa memory.load8(val_ptr+1)==110 wa memory.load8(val_ptr+2)==105 wa memory.load8(val_ptr+3)==111 wa memory.load8(val_ptr+4)==110 wa memory.load8(val_ptr+5)==0 { chu TOK_UNION_KW; }
+    /* tadad */
+    agar memory.load8(val_ptr)==116 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==100 wa memory.load8(val_ptr+3)==97 wa memory.load8(val_ptr+4)==100 wa memory.load8(val_ptr+5)==0 { chu TOK_TADAD; }
+    /* koshish / try */
+    agar memory.load8(val_ptr)==107 wa memory.load8(val_ptr+1)==111 wa memory.load8(val_ptr+2)==115 wa memory.load8(val_ptr+3)==104 wa memory.load8(val_ptr+4)==105 wa memory.load8(val_ptr+5)==115 wa memory.load8(val_ptr+6)==104 wa memory.load8(val_ptr+7)==0 { chu TOK_TRY; }
+    agar memory.load8(val_ptr)==116 wa memory.load8(val_ptr+1)==114 wa memory.load8(val_ptr+2)==121 wa memory.load8(val_ptr+3)==0 { chu TOK_TRY; }
+    /* ratt / catch */
+    agar memory.load8(val_ptr)==114 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==116 wa memory.load8(val_ptr+3)==116 wa memory.load8(val_ptr+4)==0 { chu TOK_CATCH; }
+    agar memory.load8(val_ptr)==99 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==116 wa memory.load8(val_ptr+3)==99 wa memory.load8(val_ptr+4)==104 wa memory.load8(val_ptr+5)==0 { chu TOK_CATCH; }
+    /* panic */
+    agar memory.load8(val_ptr)==112 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==110 wa memory.load8(val_ptr+3)==105 wa memory.load8(val_ptr+4)==99 wa memory.load8(val_ptr+5)==0 { chu TOK_PANIC_KW; }
+    /* trayith / throw */
+    agar memory.load8(val_ptr)==116 wa memory.load8(val_ptr+1)==114 wa memory.load8(val_ptr+2)==97 wa memory.load8(val_ptr+3)==121 wa memory.load8(val_ptr+4)==105 wa memory.load8(val_ptr+5)==116 wa memory.load8(val_ptr+6)==104 wa memory.load8(val_ptr+7)==0 { chu TOK_THROW; }
+    agar memory.load8(val_ptr)==116 wa memory.load8(val_ptr+1)==104 wa memory.load8(val_ptr+2)==114 wa memory.load8(val_ptr+3)==111 wa memory.load8(val_ptr+4)==119 wa memory.load8(val_ptr+5)==0 { chu TOK_THROW; }
+    /* append */
+    agar memory.load8(val_ptr)==97 wa memory.load8(val_ptr+1)==112 wa memory.load8(val_ptr+2)==112 wa memory.load8(val_ptr+3)==101 wa memory.load8(val_ptr+4)==110 wa memory.load8(val_ptr+5)==100 wa memory.load8(val_ptr+6)==0 { chu TOK_APPEND; }
+    /* saabit */
+    agar memory.load8(val_ptr)==115 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==97 wa memory.load8(val_ptr+3)==98 wa memory.load8(val_ptr+4)==105 wa memory.load8(val_ptr+5)==116 wa memory.load8(val_ptr+6)==0 { chu TOK_SAABIT_KW; }
+    /* as */
+    agar memory.load8(val_ptr)==97 wa memory.load8(val_ptr+1)==115 wa memory.load8(val_ptr+2)==0 { chu TOK_AS; }
+    /* type keywords */
+    /* adad / Adad */
+    agar memory.load8(val_ptr)==97 wa memory.load8(val_ptr+1)==100 wa memory.load8(val_ptr+2)==97 wa memory.load8(val_ptr+3)==100 wa memory.load8(val_ptr+4)==0 { chu TOK_ADAD; }
+    agar memory.load8(val_ptr)==65 wa memory.load8(val_ptr+1)==100 wa memory.load8(val_ptr+2)==97 wa memory.load8(val_ptr+3)==100 wa memory.load8(val_ptr+4)==0 { chu TOK_ADAD; }
+    /* uadad8 (must check before uadad) */
+    agar memory.load8(val_ptr)==117 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==100 wa memory.load8(val_ptr+3)==97 wa memory.load8(val_ptr+4)==100 wa memory.load8(val_ptr+5)==56 wa memory.load8(val_ptr+6)==0 { chu TOK_UADAD8; }
+    /* uadad */
+    agar memory.load8(val_ptr)==117 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==100 wa memory.load8(val_ptr+3)==97 wa memory.load8(val_ptr+4)==100 wa memory.load8(val_ptr+5)==0 { chu TOK_UADAD; }
+    /* harf */
+    agar memory.load8(val_ptr)==104 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==114 wa memory.load8(val_ptr+3)==102 wa memory.load8(val_ptr+4)==0 { chu TOK_HARF; }
+    /* ashari32 (must check before ashari) */
+    agar memory.load8(val_ptr)==97 wa memory.load8(val_ptr+1)==115 wa memory.load8(val_ptr+2)==104 wa memory.load8(val_ptr+3)==97 wa memory.load8(val_ptr+4)==114 wa memory.load8(val_ptr+5)==105 wa memory.load8(val_ptr+6)==51 wa memory.load8(val_ptr+7)==50 wa memory.load8(val_ptr+8)==0 { chu TOK_ASHARI32; }
+    agar memory.load8(val_ptr)==65 wa memory.load8(val_ptr+1)==115 wa memory.load8(val_ptr+2)==104 wa memory.load8(val_ptr+3)==97 wa memory.load8(val_ptr+4)==114 wa memory.load8(val_ptr+5)==105 wa memory.load8(val_ptr+6)==51 wa memory.load8(val_ptr+7)==50 wa memory.load8(val_ptr+8)==0 { chu TOK_ASHARI32; }
+    /* ashari / Ashari */
+    agar memory.load8(val_ptr)==97 wa memory.load8(val_ptr+1)==115 wa memory.load8(val_ptr+2)==104 wa memory.load8(val_ptr+3)==97 wa memory.load8(val_ptr+4)==114 wa memory.load8(val_ptr+5)==105 wa memory.load8(val_ptr+6)==0 { chu TOK_ASHARI; }
+    agar memory.load8(val_ptr)==65 wa memory.load8(val_ptr+1)==115 wa memory.load8(val_ptr+2)==104 wa memory.load8(val_ptr+3)==97 wa memory.load8(val_ptr+4)==114 wa memory.load8(val_ptr+5)==105 wa memory.load8(val_ptr+6)==0 { chu TOK_ASHARI; }
+    /* bool */
+    agar memory.load8(val_ptr)==98 wa memory.load8(val_ptr+1)==111 wa memory.load8(val_ptr+2)==111 wa memory.load8(val_ptr+3)==108 wa memory.load8(val_ptr+4)==0 { chu TOK_BOOL_KW; }
+    /* khali / void */
+    agar memory.load8(val_ptr)==107 wa memory.load8(val_ptr+1)==104 wa memory.load8(val_ptr+2)==97 wa memory.load8(val_ptr+3)==108 wa memory.load8(val_ptr+4)==105 wa memory.load8(val_ptr+5)==0 { chu TOK_VOID_KW; }
+    agar memory.load8(val_ptr)==118 wa memory.load8(val_ptr+1)==111 wa memory.load8(val_ptr+2)==105 wa memory.load8(val_ptr+3)==100 wa memory.load8(val_ptr+4)==0 { chu TOK_VOID_KW; }
+    /* poz */
+    agar memory.load8(val_ptr)==112 wa memory.load8(val_ptr+1)==111 wa memory.load8(val_ptr+2)==122 wa memory.load8(val_ptr+3)==0 { chu TOK_POZ; }
+    /* apuz */
+    agar memory.load8(val_ptr)==97 wa memory.load8(val_ptr+1)==112 wa memory.load8(val_ptr+2)==117 wa memory.load8(val_ptr+3)==122 wa memory.load8(val_ptr+4)==0 { chu TOK_APUZ; }
+    /* null */
+    agar memory.load8(val_ptr)==110 wa memory.load8(val_ptr+1)==117 wa memory.load8(val_ptr+2)==108 wa memory.load8(val_ptr+3)==108 wa memory.load8(val_ptr+4)==0 { chu TOK_NULL_KW; }
+    /* wa (&&) */
+    agar memory.load8(val_ptr)==119 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==0 { chu TOK_DAMP; }
+    /* ya (||) */
+    agar memory.load8(val_ptr)==121 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==0 { chu TOK_DPIPE; }
+    /* na (!) */
+    agar memory.load8(val_ptr)==110 wa memory.load8(val_ptr+1)==97 wa memory.load8(val_ptr+2)==0 { chu TOK_BANG; }
+
+    chu TOK_IDENTIFIER;
+}
+
+/* ================================================================
+ * Identifier lexer
+ * ================================================================ */
+kar read_identifier(tok_ptr: adad, &lex: Lexer) -> khali {
+    tok_set_line(tok_ptr, lex.line);
+    tok_set_col(tok_ptr,  lex.col);
+    ath mut i: adad = 0;
+    ath ch0: adad = lexer_cur(&lex);
+
+    /* single underscore = discard */
+    agar ch0 == 95 wa na is_alnum(lexer_peek(&lex, 1)) wa lexer_peek(&lex, 1) != 95 {
+        tok_val_set(tok_ptr, 0, 95);
+        tok_val_set(tok_ptr, 1, 0);
+        lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_UNDERSCORE);
+        chu;
+    }
+
+    yeli (is_alnum(lexer_cur(&lex)) ya lexer_cur(&lex) == 95) wa i < MAX_TOKEN_LEN - 1 {
+        tok_val_set(tok_ptr, i, lexer_cur(&lex));
+        i += 1;
+        lexer_advance(&lex);
+    }
+    tok_val_set(tok_ptr, i, 0);
+
+    ath kw: adad = keyword_lookup(tok_val_ptr(tok_ptr));
+    tok_set_type(tok_ptr, kw);
+}
+
+/* ================================================================
+ * Main next-token function
+ * ================================================================ */
+kar lexer_next_token(tok_ptr: adad, &lex: Lexer) -> khali {
+    lexer_skip_ws(&lex);
+
+    ath line: adad = lex.line;
+    ath col:  adad = lex.col;
+    tok_set_line(tok_ptr, line);
+    tok_set_col(tok_ptr,  col);
+
+    ath c: adad = lexer_cur(&lex);
+
+    agar c == 0 {
+        tok_val_set(tok_ptr, 0, 0);
+        tok_set_type(tok_ptr, TOK_EOF);
+        chu;
+    }
+
+    /* string */
+    agar c == 34 {
+        read_string(tok_ptr, &lex);
+        chu;
+    }
+
+    /* char literal */
+    agar c == 39 {
+        read_char_literal(tok_ptr, &lex);
+        chu;
+    }
+
+    /* number */
+    agar is_digit(c) {
+        read_number(tok_ptr, &lex);
+        chu;
+    }
+
+    /* identifier / keyword */
+    agar is_alpha(c) ya c == 95 {
+        read_identifier(tok_ptr, &lex);
+        chu;
+    }
+
+    /* ---- multi-char operators (order matters) ---- */
+    ath c2: adad = lexer_peek(&lex, 1);
+    ath c3: adad = lexer_peek(&lex, 2);
+
+    /* <<= */
+    agar c == 60 wa c2 == 60 wa c3 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_SHL_ASSIGN); chu;
+    }
+    /* >>= */
+    agar c == 62 wa c2 == 62 wa c3 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_SHR_ASSIGN); chu;
+    }
+    /* ..= */
+    agar c == 46 wa c2 == 46 wa c3 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_DOTDOTEQ); chu;
+    }
+    /* .. */
+    agar c == 46 wa c2 == 46 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_DOTDOT); chu;
+    }
+    /* -= */
+    agar c == 45 wa c2 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_MINUS_ASSIGN); chu;
+    }
+    /* -> */
+    agar c == 45 wa c2 == 62 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_ARROW); chu;
+    }
+    /* += */
+    agar c == 43 wa c2 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_PLUS_ASSIGN); chu;
+    }
+    /* *= */
+    agar c == 42 wa c2 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_STAR_ASSIGN); chu;
+    }
+    /* /= */
+    agar c == 47 wa c2 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_SLASH_ASSIGN); chu;
+    }
+    /* %= */
+    agar c == 37 wa c2 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_PERCENT_ASSIGN); chu;
+    }
+    /* &= */
+    agar c == 38 wa c2 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_AMP_ASSIGN); chu;
+    }
+    /* |= */
+    agar c == 124 wa c2 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_PIPE_ASSIGN); chu;
+    }
+    /* ^= */
+    agar c == 94 wa c2 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_CARET_ASSIGN); chu;
+    }
+    /* == */
+    agar c == 61 wa c2 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_EQ); chu;
+    }
+    /* != */
+    agar c == 33 wa c2 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_NE); chu;
+    }
+    /* <= */
+    agar c == 60 wa c2 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_LE); chu;
+    }
+    /* >= */
+    agar c == 62 wa c2 == 61 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_GE); chu;
+    }
+    /* << */
+    agar c == 60 wa c2 == 60 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_LSHIFT); chu;
+    }
+    /* >> */
+    agar c == 62 wa c2 == 62 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_RSHIFT); chu;
+    }
+    /* && */
+    agar c == 38 wa c2 == 38 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_DAMP); chu;
+    }
+    /* || */
+    agar c == 124 wa c2 == 124 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_DPIPE); chu;
+    }
+    /* :: */
+    agar c == 58 wa c2 == 58 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_DCOLON); chu;
+    }
+    /* ?? */
+    agar c == 63 wa c2 == 63 {
+        lexer_advance(&lex); lexer_advance(&lex);
+        tok_set_type(tok_ptr, TOK_DQUESTION); chu;
+    }
+
+    /* single-char tokens */
+    lexer_advance(&lex);
+    agar c == 43  { tok_set_type(tok_ptr, TOK_PLUS);      chu; }
+    agar c == 45  { tok_set_type(tok_ptr, TOK_MINUS);     chu; }
+    agar c == 42  { tok_set_type(tok_ptr, TOK_STAR);      chu; }
+    agar c == 47  { tok_set_type(tok_ptr, TOK_SLASH);     chu; }
+    agar c == 37  { tok_set_type(tok_ptr, TOK_PERCENT);   chu; }
+    agar c == 61  { tok_set_type(tok_ptr, TOK_ASSIGN);    chu; }
+    agar c == 60  { tok_set_type(tok_ptr, TOK_LT);        chu; }
+    agar c == 62  { tok_set_type(tok_ptr, TOK_GT);        chu; }
+    agar c == 38  { tok_set_type(tok_ptr, TOK_AMP);       chu; }
+    agar c == 124 { tok_set_type(tok_ptr, TOK_PIPE);      chu; }
+    agar c == 94  { tok_set_type(tok_ptr, TOK_CARET);     chu; }
+    agar c == 126 { tok_set_type(tok_ptr, TOK_TILDE);     chu; }
+    agar c == 33  { tok_set_type(tok_ptr, TOK_BANG);      chu; }
+    agar c == 40  { tok_set_type(tok_ptr, TOK_LPAREN);    chu; }
+    agar c == 41  { tok_set_type(tok_ptr, TOK_RPAREN);    chu; }
+    agar c == 123 { tok_set_type(tok_ptr, TOK_LBRACE);    chu; }
+    agar c == 125 { tok_set_type(tok_ptr, TOK_RBRACE);    chu; }
+    agar c == 91  { tok_set_type(tok_ptr, TOK_LBRACKET);  chu; }
+    agar c == 93  { tok_set_type(tok_ptr, TOK_RBRACKET);  chu; }
+    agar c == 59  { tok_set_type(tok_ptr, TOK_SEMICOLON); chu; }
+    agar c == 58  { tok_set_type(tok_ptr, TOK_COLON);     chu; }
+    agar c == 44  { tok_set_type(tok_ptr, TOK_COMMA);     chu; }
+    agar c == 46  { tok_set_type(tok_ptr, TOK_DOT);       chu; }
+    agar c == 63  { tok_set_type(tok_ptr, TOK_QUESTION);  chu; }
+    agar c == 64  { tok_set_type(tok_ptr, TOK_AT);        chu; }
+
+    /* unknown */
+    io.chhaap("lexer: unexpected character %d at line %d col %d\n", c, line, col);
+    tok_set_type(tok_ptr, TOK_ERROR);
+}
+
+/* ================================================================
+ * lexer_tokenize — fill the token array; returns number of tokens
+ * out_tokens is a malloc'd buffer of TOKEN_SIZE * MAX_TOKENS_BUF bytes
+ * ================================================================ */
+kar lexer_tokenize(src: adad, out_tokens: adad) -> adad {
+    ath mut lex: Lexer = lexer_init(src);
+    ath mut count: adad = 0;
+    yeli count < MAX_TOKENS_BUF {
+        ath tok_ptr: adad = out_tokens + count * TOKEN_SIZE;
+        lexer_next_token(tok_ptr, &lex);
+        count += 1;
+        agar memory.load8(tok_ptr) == TOK_EOF { phutraw; }
+    }
+    chu count;
+}

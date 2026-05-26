@@ -1,0 +1,98 @@
+anaw sdl2;
+anaw io;
+
+saabit SCREEN_W  = 640;
+saabit SCREEN_H  = 480;
+saabit SPEED     = 4;
+saabit TILE      = 40;
+
+kar main() -> adad {
+    ath rc = sdl2.init(SDL_INIT_VIDEO);
+    agar rc != 0 {
+        io.chhaap("SDL2 init failed\n");
+        chu 1;
+    }
+
+    ath win = sdl2.create_window(
+        "Velocity — SDL2 Demo",
+        SDL_WINDOW_CENTERED, SDL_WINDOW_CENTERED,
+        SCREEN_W, SCREEN_H,
+        SDL_WINDOW_SHOWN
+    );
+
+    ath ren = sdl2.create_renderer(win, -1,
+        SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+
+    /* player state */
+    ath mut px = SCREEN_W / 2 - TILE / 2;
+    ath mut py = SCREEN_H / 2 - TILE / 2;
+    ath mut pr = 255;
+    ath mut pg = 100;
+    ath mut pb = 50;
+    ath mut running = poz;
+
+    yeli running {
+        /* ---- events ---- */
+        ath mut ev = sdl2.poll_event();
+        yeli ev != 0 {
+            ath etype = sdl2.event_type(ev);
+            agar etype == SDL_QUIT { running = apuz; }
+            agar etype == SDL_KEYDOWN {
+                ath key = sdl2.event_key_sym(ev);
+                agar key == SDLK_ESCAPE ya key == SDLK_q { running = apuz; }
+                agar key == SDLK_r { pr = 255; pg = 50;  pb = 50;  }
+                agar key == SDLK_g { pr = 50;  pg = 200; pb = 50;  }
+                agar key == SDLK_b { pr = 50;  pg = 100; pb = 255; }
+                agar key == SDLK_e { pr = 24;  pg = 64;  pb = 84;  }
+            }
+            ev = sdl2.poll_event();
+        }
+
+        /* ---- keyboard movement (held keys) ---- */
+        ath keys = sdl2.get_keyboard_state();
+        agar sdl2.key_held(keys, 82)  ya sdl2.key_held(keys, 26) { py -= SPEED; }  /* UP/W */
+        agar sdl2.key_held(keys, 81)  ya sdl2.key_held(keys, 22) { py += SPEED; }  /* DOWN/S */
+        agar sdl2.key_held(keys, 80)  ya sdl2.key_held(keys, 4)  { px -= SPEED; }  /* LEFT/A */
+        agar sdl2.key_held(keys, 79)  ya sdl2.key_held(keys, 7)  { px += SPEED; }  /* RIGHT/D */
+
+        /* clamp to screen */
+        agar px < 0 { px = 0; }
+        agar py < 0 { py = 0; }
+        agar px > SCREEN_W - TILE { px = SCREEN_W - TILE; }
+        agar py > SCREEN_H - TILE { py = SCREEN_H - TILE; }
+
+        /* ---- draw ---- */
+        sdl2.set_draw_color(ren, 30, 30, 30, 255);
+        sdl2.render_clear(ren);
+
+        /* checkerboard background */
+        bar (ath mut row = 0; row < SCREEN_H / TILE + 1; row += 1) {
+            bar (ath mut col = 0; col < SCREEN_W / TILE + 1; col += 1) {
+                agar (row + col) % 2 == 0 {
+                    sdl2.set_draw_color(ren, 45, 45, 45, 255);
+                } nate {
+                    sdl2.set_draw_color(ren, 55, 55, 55, 255);
+                }
+                ath rx = col * TILE;
+                ath ry = row * TILE;
+                sdl2.render_fill_rect(ren, rx, ry, TILE, TILE);
+            }
+        }
+
+        /* player square */
+        sdl2.set_draw_color(ren, pr, pg, pb, 255);
+        sdl2.render_fill_rect(ren, px, py, TILE, TILE);
+
+        /* player outline */
+        sdl2.set_draw_color(ren, 255, 255, 255, 255);
+        sdl2.render_draw_rect(ren, px, py, TILE, TILE);
+
+        sdl2.render_present(ren);
+        sdl2.delay(16);   /* ~30 fps */
+    }
+
+    sdl2.destroy_renderer(ren);
+    sdl2.destroy_window(win);
+    sdl2.quit();
+    chu 0;
+}

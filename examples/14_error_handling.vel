@@ -1,0 +1,101 @@
+/* ============================================================
+   14_error_handling.vel — Try / Catch / Throw / Panic
+   Run: ./vel examples/14_error_handling.vel -o /tmp/err && /tmp/err
+   ============================================================
+
+   Keywords:
+     koshish { }          — try block (also: try)
+     ratt (e) { }         — catch block; variable must be in parens
+     trayith expr;        — throw a value (also: throw)
+     panic("msg");        — abort with message
+
+   The thrown value is an adad (error code).
+   ============================================================ */
+
+anaw io;
+
+kar safe_div(a: adad, b: adad) -> adad {
+    agar b == 0 {
+        trayith 1;      /* throw error code 1 */
+    }
+    chu a / b;
+}
+
+kar safe_sqrt(x: adad) -> adad {
+    agar x < 0 {
+        trayith 2;      /* throw error code 2 */
+    }
+    /* integer square root via Newton */
+    ath mut g = x;
+    ath mut i = 0;
+    yeli i < 20 {
+        g = (g + x / g) / 2;
+        i += 1;
+    }
+    chu g;
+}
+
+kar parse_positive(s: adad) -> adad {
+    agar s < 0 {
+        trayith 3;
+    }
+    chu s;
+}
+
+kar main() -> adad {
+    /* ---- basic try/catch ---- */
+    koshish {
+        ath r = safe_div(10, 2);
+        io.chhaap("10/2 = %d\n", r);
+    } ratt (e) {
+        io.chhaap("division error: %d\n", e);
+    }
+
+    /* ---- catch the thrown error ---- */
+    koshish {
+        ath r = safe_div(10, 0);
+        io.chhaap("10/0 = %d\n", r);
+    } ratt (e) {
+        io.chhaap("caught div/0, code=%d\n", e);  /* code=1 */
+    }
+
+    /* ---- negative sqrt ---- */
+    koshish {
+        ath r = safe_sqrt(9);
+        io.chhaap("sqrt(9) = %d\n", r);   /* 3 */
+    } ratt (e) {
+        io.chhaap("sqrt error: %d\n", e);
+    }
+
+    koshish {
+        ath r = safe_sqrt(-4);
+        io.chhaap("sqrt(-4) = %d\n", r);
+    } ratt (e) {
+        io.chhaap("caught sqrt(-4), code=%d\n", e);  /* code=2 */
+    }
+
+    /* ---- nested try/catch ---- */
+    koshish {
+        koshish {
+            trayith 42;
+        } ratt (inner) {
+            io.chhaap("inner caught: %d\n", inner);
+            trayith 99;    /* rethrow with different code */
+        }
+    } ratt (outer) {
+        io.chhaap("outer caught: %d\n", outer);  /* 99 */
+    }
+
+    /* ---- no throw: catch not entered ---- */
+    ath mut ran_catch = 0;
+    koshish {
+        ath x = 5;
+        ath y = x + 1;
+        io.chhaap("no throw: y=%d\n", y);
+    } ratt (e) {
+        ran_catch = 1;
+    }
+    io.chhaap("catch ran: %d\n", ran_catch);   /* 0 */
+
+    chu 0;
+}

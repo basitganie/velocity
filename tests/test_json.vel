@@ -1,0 +1,69 @@
+anaw system;
+anaw json;
+anaw lafz;
+anaw io;
+
+kar main() -> adad {
+
+    ath argc = system.argc();
+
+    /* --- file mode --- */
+    agar argc >= 2 {
+        ath path = system.argv(1);
+
+        agar !io.file_exists(path) {
+            io.chhaap("error: file not found: %s\n", path);
+            chu 1;
+        }
+
+        ath src = io.file_read(path);
+
+        ath mut d = dict_new();
+        json.dict_from_json(src, &d);
+        json.dict_print(&d);
+
+        chu 0;
+    }
+
+    /* --- demo mode --- */
+    io.chhaap("=== serialize ===\n");
+
+    ath mut d = json.dict_new();
+    json.dict_set(&d, "name",    "proj");
+    json.dict_set(&d, "version", "0.1.0");
+    json.dict_set(&d, "edition", "2026");
+    json.dict_set(&d, "output",  "build/proj");
+
+    ath mut jbuf: [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    json.dict_to_json(&d, jbuf);
+    io.chhaap("%s\n", jbuf);
+
+    io.chhaap("\n=== lookup ===\n");
+    io.chhaap("name    = %s\n", json.dict_get(&d, "name"));
+    io.chhaap("version = %s\n", json.dict_get(&d, "version"));
+    io.chhaap("missing = '%s'\n", json.dict_get(&d, "missing"));
+    io.chhaap("has output? %d\n", json.dict_has(&d, "output"));
+
+    io.chhaap("\n=== delete ===\n");
+    json.dict_del(&d, "edition");
+    json.dict_print(&d);
+
+    io.chhaap("\n=== deserialize ===\n");
+    ath json = "{\"name\":\"hello_world\",\"version\":\"0.2.0\",\"author\":\"basit\"}";
+    ath mut d2 = json.dict_new();
+    json.dict_from_json(json, &d2);
+    json.dict_print(&d2);
+    io.chhaap("author = %s\n", json.dict_get(&d2, "author"));
+
+    io.chhaap("\n=== update ===\n");
+    json.dict_set(&d2, "version", "0.3.0");
+    io.chhaap("version = %s\n", json.dict_get(&d2, "version"));
+
+    io.chhaap("\n=== round-trip ===\n");
+    ath mut jbuf2: [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    json.dict_to_json(&d2, jbuf2);
+    io.chhaap("%s\n", jbuf2);
+
+    chu 0;
+}
+

@@ -1,0 +1,87 @@
+/* ============================================================
+   10_scope.vel — Lexical Scope and Bare Blocks
+   Run: ./vel examples/10_scope.vel -o /tmp/scope && /tmp/scope
+   ============================================================
+
+   Rules:
+     • Variables declared inside agar/nate/yeli/bar blocks
+       are invisible after the block ends.
+     • A bare { } creates a new scope (with full isolation).
+     • Inner blocks CAN read and write outer 'mut' variables.
+     • The same name can be reused in separate blocks or
+       to shadow an outer variable inside a block.
+   ============================================================ */
+
+anaw io;
+
+kar main() -> adad {
+    /* ---- agar block isolation ---- */
+    ath outer = 1;
+    agar poz {
+        ath outer = 999;          /* shadows outer — inner only */
+        io.chhaap("inner outer = %d\n", outer);  /* 999 */
+    }
+    io.chhaap("outer after agar = %d\n", outer); /* 1, unchanged */
+
+    /* ---- nate branch isolated ---- */
+    ath mut y = 10;
+    agar apuz {
+        ath y = 999;
+    } nate {
+        ath y = 5;
+        io.chhaap("nate y = %d\n", y);  /* 5 */
+    }
+    io.chhaap("outer y = %d\n", y);     /* 10, unchanged */
+
+    /* ---- yeli body vars don't leak ---- */
+    ath mut i = 0;
+    yeli i < 3 {
+        ath inner = i * 10;
+        io.chhaap("inner[%d] = %d\n", i, inner);
+        i += 1;
+    }
+    /* 'inner' is gone here — trying to use it would be an error */
+    io.chhaap("i after yeli = %d\n", i);  /* 3 */
+
+    /* ---- bar loop: init var scoped to loop ---- */
+    ath mut tot = 0;
+    bar (ath mut j = 0; j < 5; j += 1) {
+        tot += j;
+    }
+    /* 'j' is gone here */
+    io.chhaap("tot = %d\n", tot);   /* 10 */
+
+    /* ---- same name reused across loops ---- */
+    ath mut sum1 = 0;
+    bar (ath mut k = 0; k < 3; k += 1) { sum1 += k; }
+
+    ath mut sum2 = 0;
+    bar (ath mut k = 0; k < 5; k += 1) { sum2 += k; }  /* k reused */
+    io.chhaap("sum1=%d sum2=%d\n", sum1, sum2);  /* 3, 10 */
+
+    /* ---- bare { } block ---- */
+    ath mut result = 0;
+    {
+        ath a = 7;
+        ath b = 8;
+        result = a + b;             /* outer mut var writable */
+    }
+    /* 'a' and 'b' gone here */
+    io.chhaap("result from bare block = %d\n", result);  /* 15 */
+
+    /* ---- nested scopes ---- */
+    ath p = 1;
+    {
+        ath q = 2;
+        {
+            ath r = 3;
+            io.chhaap("p=%d q=%d r=%d\n", p, q, r);
+        }
+        /* r gone */
+        io.chhaap("p=%d q=%d\n", p, q);
+    }
+    /* q gone */
+    io.chhaap("p=%d\n", p);
+
+    chu 0;
+}

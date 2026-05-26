@@ -1,0 +1,36 @@
+anaw io;
+anaw raylib;
+
+kar main() -> adad {
+    /* Wave API — compile-only verify (no runtime link) */
+    ath wave_handle:  adad = 0;
+    ath sound_handle: adad = 0;
+    ath font_handle:  adad = 0;
+
+    /* Wave / streaming audio type checks */
+    ath wready: adad = raylib.is_wave_ready(wave_handle);
+    io.print(wready);
+
+    /* Gamepad vibration constant check */
+    ath lm: ashari = 0.5;
+    ath rm: ashari = 0.5;
+    ath dur: ashari = 0.25;
+    raylib.set_gamepad_vibration(0, lm, rm, dur);
+
+    /* Glyph index */
+    ath gi: adad = raylib.get_glyph_index(font_handle, 65);
+    io.print(gi);
+
+    /* Camera advanced */
+    ath cam_ptr: adad = 0;
+    raylib.update_camera_pro(cam_ptr, 0, 0, 0.0);
+
+    /* measure_text_ex returns adad (packed Vector2 / size) */
+    ath sz: adad = raylib.measure_text_ex(font_handle, "hello", 20.0, 1.0);
+    io.print(sz);
+
+    io.print(GAMEPAD_BUTTON_RIGHT_FACE_DOWN);  /* 7 */
+    io.print(GAMEPAD_AXIS_LEFT_X);             /* 0 */
+
+    chu 0;
+}

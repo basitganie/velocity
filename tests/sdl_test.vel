@@ -1,0 +1,116 @@
+anaw io;
+anaw sdl2;
+
+bina Player {
+    x: adad;
+    y: adad;
+    size: adad;
+}
+
+bina Block {
+    x: adad;
+    y: adad;
+    size: adad;
+}
+
+kar collide(p: Player, b: Block) -> adad {
+    agar p.x < b.x + b.size &&
+        p.x + p.size > b.x &&
+        p.y < b.y + b.size &&
+        p.y + p.size > b.y {
+        chu poz;
+    }
+    chu apuz;
+}
+
+kar main() -> adad {
+
+    sdl2.init();
+
+    ath win = sdl2.create_window("Velocity SDL2 Game", 800, 600);
+    ath ren = sdl2.create_renderer(win);
+
+    ath mut running = poz;
+
+    # --- player ---
+    ath mut player = Player {
+        x: 380,
+        y: 520,
+        size: 20
+    };
+
+    # --- blocks ---
+    ath mut blocks: [Block] = [];
+
+    # spawn few blocks
+    bar i manz 0..5 {
+        blocks.append(Block{
+            x: i * 120 + 50,
+            y: 0,
+            size: 20
+        });
+    }
+
+    ath mut score = 0;
+
+    yeli running {
+
+        # --- input ---
+        ath event = sdl2.poll_event();
+
+        agar event == sdl2.EVENT_QUIT {
+            running = apuz;
+        }
+
+        agar sdl2.key_down("LEFT") {
+            player.x -= 5;
+        }
+
+        agar sdl2.key_down("RIGHT") {
+            player.x += 5;
+        }
+
+        # --- update blocks ---
+        bar i manz 0..len(blocks) {
+
+            blocks[i].y = blocks[i] + 4;
+
+            # reset block when off screen
+            agar blocks[i].y > 600 {
+                blocks[i].y = 0;
+                blocks[i].x = (blocks[i].x + 137) % 700;
+                score += 1;
+            }
+
+            # collision
+            agar collide(player, blocks[i]) {
+                io.chhaap("Game Over! Score: %d\n", score);
+                running = apuz;
+            }
+        }
+
+        # --- render ---
+        sdl2.set_draw_color(0, 0, 0, 255);
+        sdl2.clear(ren);
+
+        # player (green)
+        sdl2.set_draw_color(0, 255, 0, 255);
+        sdl2.fill_rect(ren, player.x, player.y, player.size, player.size);
+
+        # blocks (red)
+        sdl2.set_draw_color(255, 0, 0, 255);
+        bar i manz 0..len(blocks) {
+            sdl2.fill_rect(ren, blocks[i].x, blocks[i].y, blocks[i].size, blocks[i].size);
+        }
+
+        sdl2.present(ren);
+
+        sdl2.delay(16);  # ~60 FPS
+    }
+
+    sdl2.destroy_renderer(ren);
+    sdl2.destroy_window(win);
+    sdl2.quit();
+
+    chu 0;
+}

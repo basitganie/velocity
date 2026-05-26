@@ -1,0 +1,122 @@
+/* ============================================================
+   19_memory.vel — memory Module: malloc, memcpy, C strings
+   Run: ./vel examples/19_memory.vel -o /tmp/mem_ex && /tmp/mem_ex
+   ============================================================
+
+   All pointers are adad (opaque 64-bit address).
+
+   Allocation:
+     memory.malloc(size)        — allocate bytes, returns ptr
+     memory.calloc(n, size)     — zero-init alloc
+     memory.realloc(ptr, size)  — resize
+     memory.free(ptr)           — release
+
+   Raw ops:
+     memory.memcpy(dst,src,n)   — copy n bytes
+     memory.memmove(dst,src,n)  — safe overlapping copy
+     memory.memset(ptr,val,n)   — fill n bytes with val
+     memory.memcmp(a,b,n)       — compare n bytes
+
+   C strings:
+     memory.strlen(ptr)         — byte length of C string
+     memory.strcmp(a,b)         — compare C strings
+     memory.strcpy(dst,src)     — copy C string
+     memory.strdup(src)         — duplicate C string
+
+   Primitives:
+     memory.load64(ptr)         — read 8-byte int from address
+     memory.store64(ptr, val)   — write 8-byte int to address
+     memory.load8(ptr)          — read 1 byte
+     memory.store8(ptr, val)    — write 1 byte
+     memory.ptr_add(ptr, n)     — ptr + n bytes
+   ============================================================ */
+
+anaw io;
+anaw memory;
+
+kar main() -> adad {
+    /* ---- malloc / free ---- */
+    io.chhaap("=== malloc ===\n");
+    ath buf = memory.malloc(64);
+    agar buf == 0 {
+        io.chhaap("malloc failed\n");
+        chu 1;
+    }
+    io.chhaap("buf allocated at %d\n", buf);
+
+    /* ---- store and load 64-bit ints ---- */
+    memory.store64(buf, 0xDEADBEEF);
+    ath v = memory.load64(buf);
+    io.chhaap("stored/loaded: %d\n", v);
+
+    /* ---- memset ---- */
+    memory.memset(buf, 0, 64);
+    ath z = memory.load64(buf);
+    io.chhaap("after memset:  %d\n", z);   /* 0 */
+
+    /* ---- store bytes ---- */
+    memory.store8(buf,      72);   /* H */
+    memory.store8(buf + 1,  105);  /* i */
+    memory.store8(buf + 2,  0);    /* NUL */
+    ath h = memory.load8(buf) as harf;
+    ath i = memory.load8(buf + 1) as harf;
+    io.chhaap("bytes: %c%c\n", h, i);   /* 72 105 */
+    io.debug(h);
+    io.debug(i);
+
+    /* ---- calloc (zeroed) ---- */
+    io.chhaap("\n=== calloc ===\n");
+    ath zbuf = memory.calloc(8, 8);   /* 8 x 8-byte slots */
+    io.chhaap("calloc[0] = %d\n", memory.load64(zbuf));   /* 0 */
+    memory.store64(zbuf, 999);
+    io.chhaap("after store = %d\n", memory.load64(zbuf));
+
+    /* ---- memcpy ---- */
+    io.chhaap("\n=== memcpy ===\n");
+    ath src = memory.malloc(32);
+    ath dst = memory.malloc(32);
+    memory.store64(src,      0xABCD);
+    memory.store64(src + 8,  0x1234);
+    memory.memcpy(dst, src, 16);
+    io.chhaap("dst[0] = %X\n", memory.load64(dst));      /* 0xABCD */
+    io.chhaap("dst[1] = %X\n", memory.load64(dst + 8));  /* 0x1234 */
+
+    /* ---- ptr_add ---- */
+    io.chhaap("\n=== ptr_add ===\n");
+    ath base = memory.malloc(40);
+    bar (ath mut k = 0; k < 5; k += 1) {
+        ath slot = memory.ptr_add(base, k * 8);
+        memory.store64(slot, k * 100);
+    }
+    bar (ath mut k = 0; k < 5; k += 1) {
+        ath slot = memory.ptr_add(base, k * 8);
+        io.chhaap("slot[%d] = %d\n", k, memory.load64(slot));
+    }
+
+    /* ---- C string ops ---- */
+    io.chhaap("\n=== C strings ===\n");
+    ath cs = "Salam Duniya";
+    io.chhaap("strlen = %d\n", memory.strlen(cs));
+
+    ath dup = memory.strdup(cs);
+    io.chhaap("strcmp(orig,dup) = %d\n", memory.strcmp(cs, dup));   /* 0 */
+
+    /* ---- realloc ---- */
+    io.chhaap("\n=== realloc ===\n");
+    ath mut rbuf = memory.malloc(8);
+    memory.store64(rbuf, 777);
+    rbuf = memory.realloc(rbuf, 64);
+    io.chhaap("after realloc: %d\n", memory.load64(rbuf));   /* 777 preserved */
+
+    /* ---- free all ---- */
+    memory.free(buf);
+    memory.free(zbuf);
+    memory.free(src);
+    memory.free(dst);
+    memory.free(base);
+    memory.free(rbuf);
+    memory.free(dup);
+
+    io.chhaap("done\n");
+    chu 0;
+}

@@ -1,0 +1,834 @@
+/*
+ * vel_main.vel  —  Main driver for the Velocity self-hosting compiler.
+ *
+ * Faithful translation of main.c (Kashmiri Edition v2) into Velocity.
+ *
+ * Pipeline:
+ *   1. Parse CLI arguments
+ *   2. Read source file
+ *   3. Pre-scan imports, preload saabit constants from module .vel files
+ *   4. Lex + parse main source → AST
+ *   5. Load all imported modules (module manager)
+ *   6. Emit NASM or GNU-as assembly (codegen)
+ *   7. Assemble with nasm / GNU as
+ *   8. Assemble imported module .asm sidecars
+ *   9. Link with gcc / NDK clang
+ *  10. Clean up temp files
+ *
+ * Keywords (Kashmiri Edition):
+ *   kar=function  ath=let  mut=mutable  chu=return   bina=struct
+ *   agar=if       nate=else  yeli=while  phutraw=break  pakh=continue
+ *   poz=true      apuz=false  khali=void  anaw=import  saabit=const
+ *   wa=&&  ya=||
+ *
+ * Dependencies:
+ *   anaw io; anaw memory; anaw system; anaw lafz;
+ *   + vel_module, vel_lexer_full, vel_parser_full, vel_codegen_full (linked in)
+ */
+
+
+/* ================================================================
+ * Constants (from shared types — injected locally for velc compat)
+ * ================================================================ */
+
+
+anaw lexer;
+anaw parser;
+anaw codegen;
+anaw module;
+anaw io;
+anaw memory;
+anaw system;
+anaw lafz;
+
+/* ================================================================
+ * Version
+ * ================================================================ */
+saabit VEL_VERSION_MAJOR = 0;
+saabit VEL_VERSION_MINOR = 3;
+saabit VEL_VERSION_PATCH = 1;
+
+/* ================================================================
+ * CompilerOptions
+ * ================================================================ */
+bina CompilerOptions {
+    input_file:        adad,   /* malloc'd source file path              */
+    output_file:       adad,   /* malloc'd output binary path            */
+    verbose:           adad,   /* 1 = verbose output                     */
+    target_windows:    adad,   /* 1 = MS x64 ABI                        */
+    target_aarch64:    adad,   /* 1 = AArch64 ELF                       */
+    keep_asm:          adad,   /* 1 = --emit-asm: keep .asm file         */
+    no_link:           adad,   /* 1 = --no-link: stop after assemble     */
+    stdlib_path:       adad,   /* malloc'd extra stdlib search path      */
+    extra_link_flags:  adad,   /* malloc'd extra linker flags string     */
+    module_compile_name: adad  /* malloc'd --module name override        */
+}
+
+/* ================================================================
+ * String helpers
+ * ================================================================ */
+kar str_dup_main(s: adad) -> adad {
+    ath len: adad = memory.strlen(s);
+    ath buf: adad = memory.malloc(len + 1);
+    memory.memcpy(buf, s, len + 1);
+    chu buf;
+}
+
+kar str_cat_main(dst: adad, src: adad, dst_cap: adad) -> khali {
+    ath dl: adad = memory.strlen(dst);
+    ath sl: adad = memory.strlen(src);
+    agar dl + sl + 1 >= dst_cap { chu; }
+    memory.memcpy(dst + dl, src, sl + 1);
+}
+
+/* Append a flag with a leading space */
+kar append_flag(dst: adad, src: adad, dst_cap: adad) -> khali {
+    agar src == 0 ya memory.load8(src) == 0 { chu; }
+    ath dl: adad = memory.strlen(dst);
+    ath sl: adad = memory.strlen(src);
+    agar dl + sl + 2 >= dst_cap { chu; }
+    memory.store8(dst + dl, 32);   /* space */
+    memory.memcpy(dst + dl + 1, src, sl + 1);
+}
+
+/* Return malloc'd stem (basename without extension) */
+kar stem(path: adad) -> adad {
+    ath len: adad = memory.strlen(path);
+    /* find last '/' or '\' */
+    ath mut base: adad = path;
+    ath mut i: adad = 0;
+    yeli i < len {
+        ath ch: adad = memory.load8(path + i) as adad;
+        agar ch == 47 ya ch == 92 { base = path + i + 1; }
+        i += 1;
+    }
+    ath blen: adad = memory.strlen(base);
+    ath result: adad = str_dup_main(base);
+    /* strip extension */
+    ath mut j: adad = blen;
+    yeli j > 0 {
+        j -= 1;
+        agar memory.load8(result + j) == 46 {   /* '.' */
+            memory.store8(result + j, 0);
+            phutraw;
+        }
+    }
+    chu result;
+}
+
+/* Return malloc'd path with extension appended */
+kar make_path(base: adad, ext: lafz) -> adad {
+    ath blen: adad = memory.strlen(base);
+    ath elen: adad = memory.strlen(ext as adad);
+    ath buf:  adad = memory.malloc(blen + elen + 1);
+    memory.memcpy(buf, base, blen);
+    memory.memcpy(buf + blen, ext as adad, elen + 1);
+    chu buf;
+}
+
+/* ================================================================
+ * run_cmd — execute shell command, optionally print it
+ * ================================================================ */
+kar run_cmd(cmd: adad, verbose: adad) -> adad {
+    agar verbose {
+        io.chhaap("  [cmd] %s\n", cmd as lafz);
+    }
+    ath rc: adad = system.run(cmd as lafz);
+    chu rc;
+}
+
+/* ================================================================
+ * check_output_not_dir — exit with error if output path is a directory
+ * ================================================================ */
+kar check_output_not_dir(path: adad) -> khali {
+    /* system.stat_size returns -1 if path doesn't exist,
+       and a very large value for directories (we use a simpler approach:
+       try to stat and check is_dir) */
+    /* simplified: just check if path ends with '/' */
+    ath len: adad = memory.strlen(path);
+    agar len > 0 wa memory.load8(path + len - 1) == 47 {
+        io.chhaap("\nerror: output path '%s' is a directory.\n", path as lafz);
+        io.chhaap("  Use a different name, e.g.: -o output_file\n");
+        system.exit(1);
+    }
+}
+
+/* ================================================================
+ * print_version
+ * ================================================================ */
+kar print_version() -> khali {
+    io.chhaap("velocity %d.%d.%d (Kashmiri Edition v2)\n",
+        VEL_VERSION_MAJOR, VEL_VERSION_MINOR, VEL_VERSION_PATCH);
+}
+
+/* ================================================================
+ * print_help
+ * ================================================================ */
+kar print_help(prog: adad) -> khali {
+    print_version();
+    io.chhaap("\nUsage:\n");
+    io.chhaap("  %s <source.vel> [options]\n\n", prog as lafz);
+    io.chhaap("Options:\n");
+    io.chhaap("  -o, --output <file>    Output binary name\n");
+    io.chhaap("  -v, --verbose          Verbose (keep .asm/.o, print commands)\n");
+    io.chhaap("  -V, --version          Print version and exit\n");
+    io.chhaap("  -h, --help             Print this help and exit\n");
+    io.chhaap("  --windows              Target Windows PE64 (MS x64 ABI)\n");
+    io.chhaap("  --linux                Target Linux ELF64 (System V AMD64)\n");
+    io.chhaap("  --target <triple>      Cross-compile target.\n");
+    io.chhaap("                           aarch64-linux-android  (Android AArch64)\n");
+    io.chhaap("  --stdlib <path>        Extra stdlib search path\n");
+    io.chhaap("  --ldflags \"<flags>\"   Extra linker flags (e.g. -lraylib)\n");
+    io.chhaap("  --emit-asm             Keep generated .asm/.s file\n");
+    io.chhaap("  --no-link              Stop after assemble (.o only)\n");
+    io.chhaap("  --module <name>        Compile as module (sets module name)\n");
+    io.chhaap("\nAArch64-Android env vars:\n");
+    io.chhaap("  VELOCITY_NDK_AS        Path to aarch64-linux-android-as\n");
+    io.chhaap("  VELOCITY_NDK_CLANG     Path to aarch64-linux-android21-clang\n");
+    io.chhaap("\nAuthor: Basit Ahmad Ganie <basitahmed1412@gmail.com>\n");
+}
+
+/* ================================================================
+ * compile — main compilation pipeline
+ * ================================================================ */
+kar compile(&opts: CompilerOptions) -> khali {
+    ath src:        adad = opts.input_file;
+    ath out:        adad = opts.output_file;
+    ath verbose:    adad = opts.verbose;
+    ath target_win: adad = opts.target_windows;
+    ath target_a64: adad = opts.target_aarch64;
+
+    agar verbose {
+        io.chhaap("[velocity] compiling %s\n", src as lafz);
+    }
+
+    /* ---- 1. Read source ---- */
+    ath bdir_cell: adad = memory.malloc(8);
+    memory.store8(bdir_cell, 0);
+    ath source: adad = io.file_read(src as lafz) as adad;
+    agar source == 0 {
+        io.chhaap("error: cannot read '%s'\n", src as lafz);
+        system.exit(1);
+    }
+
+    /* ---- 2. Initialise module manager ---- */
+    ath mut mgr: ModuleManager = module_manager_init();
+    agar opts.stdlib_path != 0 {
+        mgr.stdlib_path = str_dup_main(opts.stdlib_path);
+    } nate {
+        ath src_dir: adad = get_directory(src);
+        agar src_dir != 0 {
+            module_manager_add_search_path(&mgr, src_dir);
+            memory.free(src_dir);
+        }
+    }
+
+    /* ---- 3. Pre-scan: lex the source, find all anaw statements,
+              preload saabit constants from module .vel files ---- */
+    saabit MAX_TOKENS = 65536;
+
+
+    ath pre_toks: adad = memory.malloc(MAX_TOKENS * TOKEN_SIZE);
+    ath pre_count: adad = lexer_tokenize(source, pre_toks);
+
+    /* Pass 1: load all modules */
+    ath mut pi: adad = 0;
+    yeli pi < pre_count - 1 {
+        ath tt: adad = ptok_type(pre_toks, pi);
+        ath nt: adad = ptok_type(pre_toks, pi + 1);
+        agar tt == 114 wa nt == 3 {   /* TOK_ANAW=114, TOK_IDENT=3 */
+            ath mname: adad = ptok_val(pre_toks, pi + 1);
+            module_manager_load_module(&mgr, mname, src, target_win, bdir_cell);
+        }
+        pi += 1;
+    }
+
+    /* Pass 2: preload saabit constants from each .vel module */
+    pi = 0;
+    yeli pi < pre_count - 1 {
+        ath tt2: adad = ptok_type(pre_toks, pi);
+        ath nt2: adad = ptok_type(pre_toks, pi + 1);
+        agar tt2 == 114 wa nt2 == 3 {
+            ath mname2: adad = ptok_val(pre_toks, pi + 1);
+            ath mod_path: adad = module_manager_find_module(&mgr, mname2);
+            agar mod_path != 0 {
+                /* Check if .vel file */
+                ath mplen: adad = memory.strlen(mod_path);
+                ath mut is_vel: adad = 0;
+                agar mplen >= 4 {
+                    ath ext_off: adad = mod_path + mplen - 4;
+                    agar memory.load8(ext_off)     == 46 wa   /* '.' */
+                         memory.load8(ext_off + 1) == 118 wa  /* 'v' */
+                         memory.load8(ext_off + 2) == 101 wa  /* 'e' */
+                         memory.load8(ext_off + 3) == 108 {   /* 'l' */
+                        is_vel = 1;
+                    }
+                }
+                agar is_vel {
+                    parser_preload_module_consts(mod_path as lafz);
+                }
+                memory.free(mod_path);
+            }
+        }
+        pi += 1;
+    }
+
+    /* ---- 4. Lex + parse main source ---- */
+    ath tokens: adad = memory.malloc(MAX_TOKENS * TOKEN_SIZE);
+    ath ntokens: adad = lexer_tokenize(source, tokens);
+
+    ath mut par: Parser = parser_init_no_reset(tokens, ntokens);
+    ath ast: adad = parse_program(&par);
+
+    memory.free(pre_toks);
+
+    /* ---- 5. Windows: rename main → main_vel to avoid CRT collision ---- */
+    agar target_win {
+        ath prog_fns:  adad = nget(ast, N_PARAMS);
+        ath prog_fcnt: adad = nget(ast, N_PARAM_COUNT);
+        ath mut fi: adad = 0;
+        yeli fi < prog_fcnt {
+            ath fn: adad = memory.load8(prog_fns + fi * 8);
+            agar fn != 0 {
+                ath fname_p: adad = nget(fn, N_NAME);
+                agar memory.strcmp(fname_p, "main") == 0 {
+                    ath new_name: adad = str_dup_main("main_vel");
+                    memory.free(fname_p);
+                    nset(fn, N_NAME, new_name);
+                    phutraw;
+                }
+            }
+            fi += 1;
+        }
+    }
+
+    /* ---- 6. Emit assembly ---- */
+    ath mut asm_ext: lafz = ".asm";
+    agar target_a64 { asm_ext = ".s"; }
+    ath asm_file: adad = make_path(out, asm_ext);
+
+    agar verbose {
+        io.chhaap("[velocity] emitting: %s\n", asm_file as lafz);
+    }
+
+    ath asm_fd: adad = io.open(asm_file as lafz, "w");
+    agar asm_fd == 0 {
+        io.chhaap("error: cannot create '%s'\n", asm_file as lafz);
+        system.exit(1);
+    }
+
+    /* The codegen writes to stdout; we redirect by setting fd.
+       In the self-hosted build, codegen_program writes to io (stdout);
+       we use io.file_write or redirect.  For now we accept stdout. */
+    ath mut cg: CodeGen = codegen_init(asm_fd, target_win, target_a64,
+                                        opts.module_compile_name);
+    codegen_program(&cg, ast);
+    io.close(asm_fd);
+
+    agar verbose {
+        io.chhaap("[velocity] assembly written: %s\n", asm_file as lafz);
+    }
+
+    /* ---- 7. Assemble ---- */
+    ath obj_file: adad = make_path(out, ".o");
+    saabit CMD_BUF = 8192;
+    ath cmd: adad = memory.malloc(CMD_BUF);
+    memory.memset(cmd, 0, CMD_BUF);
+
+    agar target_a64 {
+        /* AArch64: use NDK as or system as */
+        ath as_path: adad = system.getenv("VELOCITY_NDK_AS") as adad;
+        ath as_cmd: adad = memory.malloc(64);
+        agar as_path != 0 {
+            memory.memcpy(as_cmd, as_path, memory.strlen(as_path) + 1);
+        } nate {
+            memory.memcpy(as_cmd, "aarch64-linux-android-as", 25);
+        }
+
+        /* build: as "asm_file" -o "obj_file" */
+        memory.memcpy(cmd, as_cmd, memory.strlen(as_cmd));
+        str_cat_main(cmd, " \"", CMD_BUF);
+        str_cat_main(cmd, asm_file, CMD_BUF);
+        str_cat_main(cmd, "\" -o \"", CMD_BUF);
+        str_cat_main(cmd, obj_file, CMD_BUF);
+        str_cat_main(cmd, "\"", CMD_BUF);
+        memory.free(as_cmd);
+
+        agar run_cmd(cmd, verbose) != 0 {
+            /* fallback to clang */
+            ath clang_env: adad = system.getenv("VELOCITY_NDK_CLANG") as adad;
+            ath clang_cmd: adad = memory.malloc(64);
+            agar clang_env != 0 {
+                memory.memcpy(clang_cmd, clang_env, memory.strlen(clang_env) + 1);
+            } nate {
+                memory.memcpy(clang_cmd, "aarch64-linux-android21-clang", 30);
+            }
+            memory.memset(cmd, 0, CMD_BUF);
+            memory.memcpy(cmd, clang_cmd, memory.strlen(clang_cmd));
+            str_cat_main(cmd, " --target=aarch64-linux-android21 -c \"", CMD_BUF);
+            str_cat_main(cmd, asm_file, CMD_BUF);
+            str_cat_main(cmd, "\" -o \"", CMD_BUF);
+            str_cat_main(cmd, obj_file, CMD_BUF);
+            str_cat_main(cmd, "\"", CMD_BUF);
+            memory.free(clang_cmd);
+
+            agar run_cmd(cmd, verbose) != 0 {
+                io.chhaap("\nerror: AArch64 assembly failed.\n");
+                io.chhaap("  Tip: ensure 'as' is installed (apt install binutils)\n");
+                system.exit(1);
+            }
+        }
+    } nate {
+        /* x86-64: NASM */
+    ath mut nasm_fmt: adad = 0;
+        agar target_win { nasm_fmt = "win64" as adad; } nate { nasm_fmt = "elf64" as adad; }
+        memory.memcpy(cmd, "nasm -f ", 8);
+        str_cat_main(cmd, nasm_fmt, CMD_BUF);
+        str_cat_main(cmd, " \"", CMD_BUF);
+        str_cat_main(cmd, asm_file, CMD_BUF);
+        str_cat_main(cmd, "\" -o \"", CMD_BUF);
+        str_cat_main(cmd, obj_file, CMD_BUF);
+        str_cat_main(cmd, "\"", CMD_BUF);
+
+        agar run_cmd(cmd, verbose) != 0 {
+            io.chhaap("\nerror: NASM failed.\n");
+            io.chhaap("  Install: sudo apt install nasm  OR  choco install nasm\n");
+            system.exit(1);
+        }
+    }
+
+    /* ---- 8. Assemble module sidecars ---- */
+    ath extra_objs:  adad = memory.malloc(CMD_BUF * 2);
+    ath extra_flags: adad = memory.malloc(CMD_BUF);
+    memory.memset(extra_objs,  0, CMD_BUF * 2);
+    memory.memset(extra_flags, 0, CMD_BUF);
+
+    ath tmp_objs:  adad = memory.malloc(MAX_IMPORTS * 8);
+    ath mut tmp_count: adad = 0;
+    memory.memset(tmp_objs, 0, MAX_IMPORTS * 8);
+
+    ath mut mi: adad = 0;
+    yeli mi < mgr.import_count {
+        ath entry: adad = mgr.imports + mi * IMP_ENTRY_SIZE;
+        ath mut asm_src:  adad = memory.load8(entry + IMP_ASM_PATH);
+        ath is_asm:   adad = memory.load8(entry + IMP_IS_ASM);
+        ath lflags:   adad = memory.load8(entry + IMP_LINK_FLAGS);
+        ath mod_name3: adad = memory.load8(entry + IMP_MOD_NAME);
+        ath file_path: adad = memory.load8(entry + IMP_FILE_PATH);
+
+        agar is_asm { asm_src = file_path; }
+
+        agar asm_src == 0 {
+            agar lflags != 0 wa memory.load8(lflags) != 0 {
+                append_flag(extra_flags, lflags, CMD_BUF);
+            }
+            mi += 1;
+            pakh;
+        }
+
+        /* build sidecar .o path: out__modname.o */
+        ath sidecar_obj: adad = memory.malloc(CMD_BUF);
+        memory.memset(sidecar_obj, 0, CMD_BUF);
+        memory.memcpy(sidecar_obj, out, memory.strlen(out));
+        str_cat_main(sidecar_obj, "__", CMD_BUF);
+        str_cat_main(sidecar_obj, mod_name3, CMD_BUF);
+        str_cat_main(sidecar_obj, ".o", CMD_BUF);
+
+        /* assemble it */
+        memory.memset(cmd, 0, CMD_BUF);
+        agar target_a64 {
+            ath as_env: adad = system.getenv("VELOCITY_NDK_AS") as adad;
+            agar as_env != 0 {
+                memory.memcpy(cmd, as_env, memory.strlen(as_env) + 1);
+            } nate {
+                memory.memcpy(cmd, "aarch64-linux-android-as", 25);
+            }
+        } nate {
+            memory.memcpy(cmd, "nasm -f ", 8);
+            agar target_win { str_cat_main(cmd, "win64", CMD_BUF); }
+            nate { str_cat_main(cmd, "elf64", CMD_BUF); }
+        }
+        str_cat_main(cmd, " \"", CMD_BUF);
+        str_cat_main(cmd, asm_src, CMD_BUF);
+        str_cat_main(cmd, "\" -o \"", CMD_BUF);
+        str_cat_main(cmd, sidecar_obj, CMD_BUF);
+        str_cat_main(cmd, "\"", CMD_BUF);
+
+        agar verbose {
+            io.chhaap("[velocity] assemble module: %s\n", cmd as lafz);
+        }
+
+        agar run_cmd(cmd, 0) == 0 {
+            str_cat_main(extra_objs, " \"", CMD_BUF * 2);
+            str_cat_main(extra_objs, sidecar_obj, CMD_BUF * 2);
+            str_cat_main(extra_objs, "\"", CMD_BUF * 2);
+            memory.store8(tmp_objs + tmp_count * 8, sidecar_obj);
+            tmp_count += 1;
+        } nate {
+            memory.free(sidecar_obj);
+        }
+
+        agar lflags != 0 wa memory.load8(lflags) != 0 {
+            append_flag(extra_flags, lflags, CMD_BUF);
+        }
+        mi += 1;
+    }
+
+    agar opts.no_link {
+        io.chhaap("[velocity] [OK]  %s\n", obj_file as lafz);
+    } nate {
+        /* ---- 9. Link ---- */
+        memory.memset(cmd, 0, CMD_BUF);
+
+        agar target_a64 {
+            ath ld_env: adad = system.getenv("VELOCITY_NDK_CLANG") as adad;
+            ath ld_cmd: adad = memory.malloc(64);
+            agar ld_env != 0 {
+                memory.memcpy(ld_cmd, ld_env, memory.strlen(ld_env) + 1);
+            } nate {
+                memory.memcpy(ld_cmd, "aarch64-linux-android21-clang", 30);
+            }
+            memory.memcpy(cmd, ld_cmd, memory.strlen(ld_cmd));
+            str_cat_main(cmd, " --target=aarch64-linux-android21 -static \"", CMD_BUF);
+            memory.free(ld_cmd);
+        } nate agar target_win {
+            memory.memcpy(cmd, "gcc -o \"", 8);
+        } nate {
+            memory.memcpy(cmd, "gcc -no-pie -nostartfiles -o \"", 29);
+        }
+
+        agar na target_a64 {
+            str_cat_main(cmd, out, CMD_BUF);
+            str_cat_main(cmd, "\" \"", CMD_BUF);
+            str_cat_main(cmd, obj_file, CMD_BUF);
+            str_cat_main(cmd, "\"", CMD_BUF);
+        } nate {
+            str_cat_main(cmd, "\"", CMD_BUF);
+            str_cat_main(cmd, obj_file, CMD_BUF);
+            str_cat_main(cmd, "\"", CMD_BUF);
+        }
+
+        str_cat_main(cmd, extra_objs, CMD_BUF);
+        str_cat_main(cmd, extra_flags, CMD_BUF);
+
+        agar opts.extra_link_flags != 0 wa memory.load8(opts.extra_link_flags) != 0 {
+            str_cat_main(cmd, " ", CMD_BUF);
+            str_cat_main(cmd, opts.extra_link_flags, CMD_BUF);
+        }
+
+        agar target_a64 {
+            str_cat_main(cmd, " -o \"", CMD_BUF);
+            str_cat_main(cmd, out, CMD_BUF);
+            str_cat_main(cmd, "\" -lc", CMD_BUF);
+        } nate agar target_win {
+            str_cat_main(cmd, " -lmsvcrt -lkernel32", CMD_BUF);
+        }
+
+        agar verbose {
+            io.chhaap("[velocity] link: %s\n", cmd as lafz);
+        }
+
+        agar run_cmd(cmd, 0) != 0 {
+            io.chhaap("\nerror: Linking failed.\n");
+            io.chhaap("  Windows target: install MinGW-w64, ensure gcc is in PATH.\n");
+            io.chhaap("  Linux target:   ensure ld (binutils) is installed.\n");
+            system.exit(1);
+        }
+        io.chhaap("[velocity] [OK]  %s\n", out as lafz);
+    }
+
+    /* ---- 10. Cleanup temporaries ---- */
+    agar na verbose wa na opts.keep_asm {
+        ath rm_cmd: adad = memory.malloc(CMD_BUF);
+
+        agar na opts.no_link {
+            memory.memset(rm_cmd, 0, CMD_BUF);
+            memory.memcpy(rm_cmd, "rm -f \"", 7);
+            str_cat_main(rm_cmd, obj_file, CMD_BUF);
+            str_cat_main(rm_cmd, "\"", CMD_BUF);
+            _ = system.run(rm_cmd as lafz);
+        }
+
+        memory.memset(rm_cmd, 0, CMD_BUF);
+        memory.memcpy(rm_cmd, "rm -f \"", 7);
+        str_cat_main(rm_cmd, asm_file, CMD_BUF);
+        str_cat_main(rm_cmd, "\"", CMD_BUF);
+        _ = system.run(rm_cmd as lafz);
+
+        ath mut ti: adad = 0;
+        yeli ti < tmp_count {
+            ath tobj: adad = memory.load8(tmp_objs + ti * 8);
+            agar tobj != 0 {
+                memory.memset(rm_cmd, 0, CMD_BUF);
+                memory.memcpy(rm_cmd, "rm -f \"", 7);
+                str_cat_main(rm_cmd, tobj, CMD_BUF);
+                str_cat_main(rm_cmd, "\"", CMD_BUF);
+                _ = system.run(rm_cmd as lafz);
+                memory.free(tobj);
+            }
+            ti += 1;
+        }
+        memory.free(rm_cmd);
+    }
+
+    /* free everything */
+    memory.free(extra_objs);
+    memory.free(extra_flags);
+    memory.free(tmp_objs);
+    memory.free(cmd);
+    memory.free(obj_file);
+    memory.free(asm_file);
+    memory.free(tokens);
+    memory.free(source);
+    module_manager_free(&mgr);
+}
+
+/* ================================================================
+ * main — entry point
+ * ================================================================ */
+kar main() -> adad {
+    ath argc: adad = system.argc();
+    ath argv: adad = system.argv() as adad;
+
+    /* set binary directory from argv[0] */
+    ath argv0: adad = memory.load8(argv);
+    ath bdir_cell_main: adad = memory.malloc(8);
+    memory.store8(bdir_cell_main, 0);
+    module_manager_set_binary_dir(argv0, bdir_cell_main);
+
+    agar argc < 2 {
+        print_version();
+        io.chhaap("\nRun '%s --help' for usage.\n", argv0 as lafz);
+        chu 1;
+    }
+
+    /* ---- parse arguments ---- */
+    ath mut opts: CompilerOptions = CompilerOptions {
+        input_file:         0,
+        output_file:        0,
+        verbose:            0,
+        target_windows:     0,
+        target_aarch64:     0,
+        keep_asm:           0,
+        no_link:            0,
+        stdlib_path:        0,
+        extra_link_flags:   0,
+        module_compile_name: 0
+    };
+
+    /* detect host platform defaults */
+    /* On AArch64 Linux, system.uname() contains "aarch64" */
+    ath uname_s: adad = system.uname() as adad;
+    agar uname_s != 0 wa memory.strcmp(uname_s, "aarch64") == 0 {
+        opts.target_aarch64 = 1;
+    }
+
+    ath user_ldflags: adad = memory.malloc(2048);
+    memory.memset(user_ldflags, 0, 2048);
+    opts.extra_link_flags = user_ldflags;
+
+    ath mut i: adad = 1;
+    yeli i < argc {
+        ath arg: adad = memory.load8(argv + i * 8);
+
+        /* -h / --help */
+        agar memory.strcmp(arg, "-h") == 0 ya memory.strcmp(arg, "--help") == 0 {
+            print_help(argv0);
+            chu 0;
+        }
+
+        /* -V / --version */
+        agar memory.strcmp(arg, "-V") == 0 ya memory.strcmp(arg, "--version") == 0 {
+            print_version();
+            chu 0;
+        }
+
+        /* -v / --verbose */
+        agar memory.strcmp(arg, "-v") == 0 ya memory.strcmp(arg, "--verbose") == 0 {
+            opts.verbose = 1;
+            i += 1;
+            pakh;
+        }
+
+        /* --windows */
+        agar memory.strcmp(arg, "--windows") == 0 {
+            opts.target_windows = 1;
+            opts.target_aarch64 = 0;
+            i += 1;
+            pakh;
+        }
+
+        /* --linux */
+        agar memory.strcmp(arg, "--linux") == 0 {
+            opts.target_windows = 0;
+            opts.target_aarch64 = 0;
+            i += 1;
+            pakh;
+        }
+
+        /* --target <triple> */
+        agar memory.strcmp(arg, "--target") == 0 {
+            i += 1;
+            agar i >= argc {
+                io.chhaap("error: --target requires an argument\n");
+                chu 1;
+            }
+            ath triple: adad = memory.load8(argv + i * 8);
+            /* check for aarch64 */
+            ath has_a64: adad = lafz.contains(triple as lafz, "aarch64") as adad;
+            ath has_win: adad = lafz.contains(triple as lafz, "windows") as adad;
+            ath has_w64: adad = lafz.contains(triple as lafz, "win64") as adad;
+            agar has_a64 {
+                opts.target_aarch64 = 1;
+                opts.target_windows = 0;
+            } nate agar has_win ya has_w64 {
+                opts.target_windows = 1;
+                opts.target_aarch64 = 0;
+            } nate {
+                io.chhaap("error: unknown target '%s'\n", triple as lafz);
+                chu 1;
+            }
+            i += 1;
+            pakh;
+        }
+
+        /* --emit-asm */
+        agar memory.strcmp(arg, "--emit-asm") == 0 {
+            opts.keep_asm = 1;
+            i += 1;
+            pakh;
+        }
+
+        /* --no-link */
+        agar memory.strcmp(arg, "--no-link") == 0 {
+            opts.no_link = 1;
+            i += 1;
+            pakh;
+        }
+
+        /* --module <name> */
+        agar memory.strcmp(arg, "--module") == 0 {
+            i += 1;
+            agar i >= argc {
+                io.chhaap("error: --module requires an argument\n");
+                chu 1;
+            }
+            opts.module_compile_name = memory.load8(argv + i * 8);
+            i += 1;
+            pakh;
+        }
+
+        /* -o / --output <file> */
+        agar memory.strcmp(arg, "-o") == 0 ya memory.strcmp(arg, "--output") == 0 {
+            i += 1;
+            agar i >= argc {
+                io.chhaap("error: %s requires an argument\n", arg as lafz);
+                chu 1;
+            }
+            opts.output_file = memory.load8(argv + i * 8);
+            i += 1;
+            pakh;
+        }
+
+        /* --stdlib <path> */
+        agar memory.strcmp(arg, "--stdlib") == 0 {
+            i += 1;
+            agar i >= argc {
+                io.chhaap("error: --stdlib requires an argument\n");
+                chu 1;
+            }
+            opts.stdlib_path = memory.load8(argv + i * 8);
+            i += 1;
+            pakh;
+        }
+
+        /* --ldflags "<flags>" */
+        agar memory.strcmp(arg, "--ldflags") == 0 {
+            i += 1;
+            agar i >= argc {
+                io.chhaap("error: --ldflags requires an argument\n");
+                chu 1;
+            }
+            append_flag(user_ldflags, memory.load8(argv + i * 8), 2048);
+            i += 1;
+            pakh;
+        }
+
+        /* -lXXX / -LXXX / -Wl,XXX — pass directly to linker */
+        agar memory.load8(arg) == 45 {   /* '-' */
+            ath a1: adad = memory.load8(arg + 1) as adad;
+            agar a1 == 108 ya a1 == 76 {   /* 'l' or 'L' */
+                append_flag(user_ldflags, arg, 2048);
+                i += 1;
+                pakh;
+            }
+            /* -Wl, */
+            agar a1 == 87 {   /* 'W' */
+                ath a2: adad = memory.load8(arg + 2) as adad;
+                ath a3: adad = memory.load8(arg + 3) as adad;
+                agar a2 == 108 wa a3 == 44 {
+                    append_flag(user_ldflags, arg, 2048);
+                    i += 1;
+                    pakh;
+                }
+            }
+            io.chhaap("error: unknown option '%s'\n", arg as lafz);
+            io.chhaap("Run '%s --help' for usage.\n", argv0 as lafz);
+            chu 1;
+        }
+
+        /* Positional: input file */
+        agar opts.input_file == 0 {
+            opts.input_file = arg;
+            i += 1;
+            pakh;
+        }
+
+        io.chhaap("error: unexpected argument '%s'\n", arg as lafz);
+        chu 1;
+    }
+
+    /* Validate */
+    agar opts.input_file == 0 {
+        io.chhaap("error: no input file.\nRun '%s --help' for usage.\n", argv0 as lafz);
+        chu 1;
+    }
+
+    /* Default output name = stem of input file */
+    ath mut default_out: adad = 0;
+    agar opts.output_file == 0 {
+        ath s: adad = stem(opts.input_file);
+        agar opts.target_windows {
+            opts.output_file = make_path(s, ".exe");
+            memory.free(s);
+        } nate {
+            opts.output_file = s;
+        }
+        default_out = opts.output_file;
+    }
+
+    check_output_not_dir(opts.output_file);
+    compile(&opts);
+
+    agar default_out != 0 { memory.free(default_out); }
+    memory.free(user_ldflags);
+    chu 0;
+}
+
+/* ================================================================
+ * Token access helpers (for pre-scan in compile())
+ * These must match vel_lexer_full.vel's TOKEN_SIZE layout.
+ * ================================================================ */
+
+saabit _TOK_OFF_TYPE = 0;
+saabit _TOK_OFF_VAL  = 24;
+
+
+
+kar ptok_type(toks: adad, idx: adad) -> adad {
+    chu memory.load8(toks + idx * TOKEN_SIZE + _TOK_OFF_TYPE);
+}
+
+kar ptok_val(toks: adad, idx: adad) -> adad {
+    chu toks + idx * TOKEN_SIZE + _TOK_OFF_VAL;
+}

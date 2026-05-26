@@ -1,0 +1,34 @@
+anaw io;
+
+kar main() -> adad {
+    # write a file
+    ath nateeja: adad = io.file_write("/tmp/vel_test_file.txt", "salam duniya\n");
+    io.chhaap("file_write: %d\n", nateeja);
+
+    # check it exists
+    ath ex: bool = io.file_exists("/tmp/vel_test_file.txt");
+    io.chhaap("file_exists: %b\n", ex);
+
+    # read it back
+    ath mawad: lafz = io.file_read("/tmp/vel_test_file.txt");
+    io.chhaap("file_read: %s", mawad);
+
+    # append
+    ath app: adad = io.file_append("/tmp/vel_test_file.txt", "doosri satar\n");
+    io.chhaap("file_append: %d\n", app);
+
+    # read again after append
+    ath mawad2: lafz = io.file_read("/tmp/vel_test_file.txt");
+    io.chhaap("after append:\n%s", mawad2);
+
+    # delete
+    ath del: adad = io.file_delete("/tmp/vel_test_file.txt");
+    io.chhaap("file_delete: %d\n", del);
+
+    # exists after delete
+    ath ex2: bool = io.file_exists("/tmp/vel_test_file.txt");
+    io.chhaap("exists_after_delete: %b\n", ex2);
+
+    io.chhaap("khatam\n");
+    chu 0;
+}

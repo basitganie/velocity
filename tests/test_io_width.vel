@@ -1,0 +1,25 @@
+anaw io;
+
+kar main() -> adad {
+    # %d with width and flags
+    io.chhaap("'%5d'\n", 42);
+    io.chhaap("'%-5d'\n", 42);
+    io.chhaap("'%05d'\n", 42);
+    io.chhaap("'%+d'\n", 42);
+    io.chhaap("'%+d'\n", -7);
+
+    # %x / %X with width
+    io.chhaap("'%8x'\n", 255);
+    io.chhaap("'%08x'\n", 255);
+    io.chhaap("'%8X'\n", 255);
+    io.chhaap("'%-8x'\n", 255);
+
+    # %s with width
+    io.chhaap("'%10s'\n", "salam");
+    io.chhaap("'%-10s'\n", "salam");
+
+    # %e scientific
+    io.chhaap("%e\n", 12345.6789);
+
+    chu 0;
+}

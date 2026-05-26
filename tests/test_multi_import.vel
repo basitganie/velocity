@@ -1,0 +1,14 @@
+/* Test: anaw mod::{a, b, c}; multi-item selective import
+   After selective import, names can be called without module prefix */
+anaw io::{chhaap, chhaapln};
+
+kar main() -> adad {
+    /* selective import still allows qualified calls */
+    io.chhaap("multi-import ok\n");
+
+    /* unqualified calls via selective import */
+    chhaap("unqualified chhaap works\n");
+    io.chhaapln("qualified chhaapln works");
+
+    chu 0;
+}

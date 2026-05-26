@@ -1,0 +1,13 @@
+anaw io;
+
+kar main() -> adad {
+    io.print(42);
+    io.println(3.14);
+    io.println("سلام");
+    io.debug(100);
+    io.debug(2.718);
+    io.debug(poz);
+    ath arr: [adad] = [10, 20, 30];
+    io.printArr(arr);
+    chu 0;
+}

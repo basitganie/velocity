@@ -1,0 +1,18 @@
+/* Capability test 09: break / continue (phutraw / pakh) */
+anaw io;
+
+kar main() -> adad {
+    ath mut i = 0;
+    ath mut s = 0;
+
+    yeli i < 10 {
+        i += 1;
+        agar i == 3 { continue; }
+        agar i == 8 { break; }
+        s += i;
+    }
+
+    io.chhaap("sum=%d", s);
+    io.chhaapln();
+    chu 0;
+}

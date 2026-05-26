@@ -1,0 +1,30 @@
+/* test_system_uname_time.vel — system.uname() and system.time_ms()
+   Expected output:
+     1   <- uname returned non-null
+     1   <- time_ms > 1000000000000 (after Jan 2001, ~Unix epoch ms)
+     1   <- second call to time_ms >= first call
+*/
+
+anaw io;
+anaw system;
+
+kar main() -> adad {
+    /* uname() returns a non-null string */
+    ath un: lafz = system.uname();
+    agar un == 0 {
+        io.print(0);
+    } nate {
+        io.print(1);
+        io.chhaap("%s\n", un);
+    }
+
+    /* time_ms() must exceed Jan 2001 in ms (~978307200000) */
+    ath t1: adad = system.time_ms();
+    io.print(t1 > 978307200000);
+
+    /* monotonic: second call >= first */
+    ath t2: adad = system.time_ms();
+    io.print(t2 >= t1);
+
+    chu 0;
+}

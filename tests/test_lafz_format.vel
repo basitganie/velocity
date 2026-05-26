@@ -1,0 +1,34 @@
+anaw io;
+anaw lafz;
+
+kar main() -> adad {
+    # Test lafz.format
+    ath s: lafz = lafz.format("Hello %s, you are %d years old!", "Ahmad", 25);
+    io.chhaap("%s\n", s);
+
+    # Test with hex + octal
+    ath h: lafz = lafz.format("hex=0x%x  oct=%o", 255, 255);
+    io.chhaap("%s\n", h);
+
+    # Test lafz.repeat
+    ath r: lafz = lafz.repeat("ab", 4);
+    io.chhaap("repeat: %s\n", r);
+
+    # Test lafz.count
+    ath c: adad = lafz.count("hello world hello", "hello");
+    io.chhaap("count: %d\n", c);
+
+    # lafz.pad_left: pad '42' to width 6 with '0' (ascii 48)
+    ath pl: lafz = lafz.pad_left("42", 6, 48);
+    io.chhaap("pad_left:  '%s'\n", pl);
+
+    # lafz.pad_right: pad '42' to width 6 with '-' (ascii 45)
+    ath pr: lafz = lafz.pad_right("42", 6, 48);
+    io.chhaap("pad_right: '%s'\n", pr);
+
+    # lafz.char_at
+    ath ch: adad = lafz.char_at("hello", 1);
+    io.chhaap("char_at[1]: %c  (expect 101 = 'e')\n", ch);
+
+    chu 0;
+}

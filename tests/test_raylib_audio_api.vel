@@ -1,0 +1,39 @@
+/* Test: raylib audio module constants and signature resolution */
+anaw raylib;
+anaw io;
+
+kar audio_volume_clamp(vol: ashari) -> ashari {
+    agar vol < 0.0 {
+        chu 0.0;
+    }
+    agar vol > 1.0 {
+        chu 1.0;
+    }
+    chu vol;
+}
+
+kar main() -> adad {
+    /* Verify audio-related constants compile OK */
+    ath log_all:  adad = LOG_ALL;
+    ath log_info: adad = LOG_INFO;
+    ath log_warn: adad = LOG_WARNING;
+    ath log_err:  adad = LOG_ERROR;
+    ath log_none: adad = LOG_NONE;
+
+    /* Test volume clamping logic (no device needed) */
+    ath v1: ashari = audio_volume_clamp(0.5);
+    ath v2: ashari = audio_volume_clamp(2.0);
+    ath v3: ashari = audio_volume_clamp(-0.5);
+
+    agar v2 == 1.0 {
+        io.println("volume clamp high OK");
+    }
+    agar v3 == 0.0 {
+        io.println("volume clamp low OK");
+    }
+
+    io.println("raylib audio API constants OK");
+    io.print(log_info);
+    io.print(log_warn);
+    chu 0;
+}
