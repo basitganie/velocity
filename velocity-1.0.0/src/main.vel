@@ -204,7 +204,7 @@ kar compile(&opts: CompilerOptions) -> khali {
 
     /* ---- 1. Read source ---- */
     ath bdir_cell: adad = memory.malloc(8);
-    memory.store8(bdir_cell, 0);
+    memory.store64(bdir_cell, 0);
     ath source: adad = io.file_read(src as lafz) as adad;
     agar source == 0 {
         io.chhaap("error: cannot read '%s'\n", src as lafz);
@@ -288,7 +288,7 @@ kar compile(&opts: CompilerOptions) -> khali {
         ath prog_fcnt: adad = nget(ast, N_PARAM_COUNT);
         ath mut fi: adad = 0;
         yeli fi < prog_fcnt {
-            ath fn: adad = memory.load8(prog_fns + fi * 8);
+            ath fn: adad = memory.load64(prog_fns + fi * 8);
             agar fn != 0 {
                 ath fname_p: adad = nget(fn, N_NAME);
                 agar memory.strcmp(fname_p, "main") == 0 {
@@ -311,7 +311,7 @@ kar compile(&opts: CompilerOptions) -> khali {
         io.chhaap("[velocity] emitting: %s\n", asm_file as lafz);
     }
 
-    ath asm_fd: adad = io.open(asm_file as lafz, "w");
+    ath asm_fd: adad = io.open(asm_file as lafz, 1);
     agar asm_fd == 0 {
         io.chhaap("error: cannot create '%s'\n", asm_file as lafz);
         system.exit(1);
@@ -322,6 +322,8 @@ kar compile(&opts: CompilerOptions) -> khali {
        we use io.file_write or redirect.  For now we accept stdout. */
     ath mut cg: CodeGen = codegen_init(asm_fd, target_win, target_a64,
                                         opts.module_compile_name);
+    ath _bdir_val: adad = module.load_bdir(bdir_cell);
+    codegen_set_src(&cg, src, opts.stdlib_path, _bdir_val);
     codegen_program(&cg, ast);
     io.close(asm_fd);
 
@@ -410,11 +412,11 @@ kar compile(&opts: CompilerOptions) -> khali {
     ath mut mi: adad = 0;
     yeli mi < mgr.import_count {
         ath entry: adad = mgr.imports + mi * IMP_ENTRY_SIZE;
-        ath mut asm_src:  adad = memory.load8(entry + IMP_ASM_PATH);
+        ath mut asm_src:  adad = memory.load64(entry + IMP_ASM_PATH);
         ath is_asm:   adad = memory.load8(entry + IMP_IS_ASM);
-        ath lflags:   adad = memory.load8(entry + IMP_LINK_FLAGS);
-        ath mod_name3: adad = memory.load8(entry + IMP_MOD_NAME);
-        ath file_path: adad = memory.load8(entry + IMP_FILE_PATH);
+        ath lflags:   adad = memory.load64(entry + IMP_LINK_FLAGS);
+        ath mod_name3: adad = memory.load64(entry + IMP_MOD_NAME);
+        ath file_path: adad = memory.load64(entry + IMP_FILE_PATH);
 
         agar is_asm { asm_src = file_path; }
 
@@ -462,7 +464,7 @@ kar compile(&opts: CompilerOptions) -> khali {
             str_cat_main(extra_objs, " \"", CMD_BUF * 2);
             str_cat_main(extra_objs, sidecar_obj, CMD_BUF * 2);
             str_cat_main(extra_objs, "\"", CMD_BUF * 2);
-            memory.store8(tmp_objs + tmp_count * 8, sidecar_obj);
+            memory.store64(tmp_objs + tmp_count * 8, sidecar_obj);
             tmp_count += 1;
         } nate {
             memory.free(sidecar_obj);
@@ -494,7 +496,7 @@ kar compile(&opts: CompilerOptions) -> khali {
         } nate agar target_win {
             memory.memcpy(cmd, "gcc -o \"", 8);
         } nate {
-            memory.memcpy(cmd, "gcc -no-pie -nostartfiles -o \"", 29);
+            memory.memcpy(cmd, "gcc -no-pie -nostartfiles -o \"", 30);
         }
 
         agar na target_a64 {
@@ -557,7 +559,7 @@ kar compile(&opts: CompilerOptions) -> khali {
 
         ath mut ti: adad = 0;
         yeli ti < tmp_count {
-            ath tobj: adad = memory.load8(tmp_objs + ti * 8);
+            ath tobj: adad = memory.load64(tmp_objs + ti * 8);
             agar tobj != 0 {
                 memory.memset(rm_cmd, 0, CMD_BUF);
                 memory.memcpy(rm_cmd, "rm -f \"", 7);
@@ -579,7 +581,7 @@ kar compile(&opts: CompilerOptions) -> khali {
     memory.free(obj_file);
     memory.free(asm_file);
     memory.free(tokens);
-    memory.free(source);
+    /* source points into io_file_buf (static) — do NOT free */
     module_manager_free(&mgr);
 }
 
@@ -591,7 +593,7 @@ kar main() -> adad {
     ath argv: adad = system.argv() as adad;
 
     /* set binary directory from argv[0] */
-    ath argv0: adad = memory.load8(argv);
+    ath argv0: adad = memory.load64(argv);
     ath bdir_cell_main: adad = memory.malloc(8);
     memory.store8(bdir_cell_main, 0);
     module_manager_set_binary_dir(argv0, bdir_cell_main);
@@ -629,7 +631,7 @@ kar main() -> adad {
 
     ath mut i: adad = 1;
     yeli i < argc {
-        ath arg: adad = memory.load8(argv + i * 8);
+        ath arg: adad = memory.load64(argv + i * 8);
 
         /* -h / --help */
         agar memory.strcmp(arg, "-h") == 0 ya memory.strcmp(arg, "--help") == 0 {
@@ -673,7 +675,7 @@ kar main() -> adad {
                 io.chhaap("error: --target requires an argument\n");
                 chu 1;
             }
-            ath triple: adad = memory.load8(argv + i * 8);
+            ath triple: adad = memory.load64(argv + i * 8);
             /* check for aarch64 */
             ath has_a64: adad = lafz.contains(triple as lafz, "aarch64") as adad;
             ath has_win: adad = lafz.contains(triple as lafz, "windows") as adad;
@@ -713,7 +715,7 @@ kar main() -> adad {
                 io.chhaap("error: --module requires an argument\n");
                 chu 1;
             }
-            opts.module_compile_name = memory.load8(argv + i * 8);
+            opts.module_compile_name = memory.load64(argv + i * 8);
             i += 1;
             pakh;
         }
@@ -725,7 +727,7 @@ kar main() -> adad {
                 io.chhaap("error: %s requires an argument\n", arg as lafz);
                 chu 1;
             }
-            opts.output_file = memory.load8(argv + i * 8);
+            opts.output_file = memory.load64(argv + i * 8);
             i += 1;
             pakh;
         }
@@ -737,7 +739,7 @@ kar main() -> adad {
                 io.chhaap("error: --stdlib requires an argument\n");
                 chu 1;
             }
-            opts.stdlib_path = memory.load8(argv + i * 8);
+            opts.stdlib_path = memory.load64(argv + i * 8);
             i += 1;
             pakh;
         }
@@ -749,7 +751,7 @@ kar main() -> adad {
                 io.chhaap("error: --ldflags requires an argument\n");
                 chu 1;
             }
-            append_flag(user_ldflags, memory.load8(argv + i * 8), 2048);
+            append_flag(user_ldflags, memory.load64(argv + i * 8), 2048);
             i += 1;
             pakh;
         }

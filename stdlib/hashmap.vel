@@ -79,6 +79,14 @@ kar get_int(map: adad, key: lafz) -> adad {
     chu hashmap__get_int(map, key);
 }
 
+# bits_to_float(bits) -> ashari
+#   Internal bridge: converts raw 64-bit float bits (adad) → ashari.
+#   The ASM moves the bits into xmm0; declaring it here as -> ashari
+#   lets the codegen emit movsd (not cvtsi2sd) at the call site.
+kar bits_to_float(bits: adad) -> ashari {
+    chu hashmap__bits_to_float(bits);
+}
+
 # get_float(map, key) -> ashari
 #   Returns the float stored at key, or 0.0 if not found or wrong type.
 #
@@ -87,7 +95,7 @@ kar get_int(map: adad, key: lafz) -> adad {
 #   those bits into xmm0 so Velocity sees a proper ashari return.
 kar get_float(map: adad, key: lafz) -> ashari {
     ath bits: adad = hashmap__get_float(map, key);
-    chu hashmap__bits_to_float(bits);
+    chu bits_to_float(bits);
 }
 
 # get_str(map, key) -> lafz

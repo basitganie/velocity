@@ -15,8 +15,8 @@ $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 install: $(TARGET)
-	install -m 755 $(TARGET) /usr/local/bin/vel
-	@echo "Installed vel to /usr/local/bin/vel"
+	install -m 755 $(TARGET) /usr/local/bin/velc
+	@echo "Installed vel to /usr/local/bin/velc"
 	@if [ -d stdlib ]; then \
 		mkdir -p /usr/local/lib/velocity/stdlib; \
 		cp -r stdlib/* /usr/local/lib/velocity/stdlib/; \
@@ -30,6 +30,6 @@ test: $(TARGET)
 	@echo "=== Running Velocity v0.3.0 capability tests ==="
 	@for f in tests/*.vel; do \
 		echo "[TEST] $$f"; \
-		./vel $$f -o /tmp/_vl_test && /tmp/_vl_test; \
+		./velc $$f -o /tmp/_vl_test && /tmp/_vl_test; \
 		echo "  exit: $$?"; \
 	done

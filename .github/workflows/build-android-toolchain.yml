@@ -1,0 +1,183 @@
+# .github/workflows/build-android-toolchain.yml
+#
+# Cross-compiles velc (the Velocity compiler) for arm64-v8a Android,
+# copies `llvm-mc` → `as` and `ld.lld` → `ld` straight from the NDK,
+# cross-compiles `vpm` (by having the freshly-built velc compile
+# vpm/src/main.vel targeting aarch64-linux-android), bundles everything
+# with the stdlib/ sources, and uploads the result as both a workflow
+# artifact and a tagged GitHub release asset — ready to be unzipped and
+# dropped straight into:
+#   android/app/src/main/assets/toolchain/arm64-v8a/
+# in the Velocity IDE Flutter project.
+#
+# Trigger: push any tag named v* (e.g. `git tag v0.3.1 && git push --tags`)
+# or manually from the Actions tab (workflow_dispatch).
+
+name: Build Android arm64 Toolchain
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+env:
+  NDK_VERSION: "27.0.12077973"         # must match android/app/build.gradle.kts
+  API_LEVEL: "26"                       # minSdk in build.gradle.kts
+  ABI: "arm64-v8a"
+  TRIPLE: "aarch64-linux-android"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      # ── 1. Checkout ────────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── 2. Install Android SDK + NDK ───────────────────────────────
+      - name: Set up JDK (required by sdkmanager)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android NDK ${{ env.NDK_VERSION }}
+        run: |
+          # sdkmanager is pre-installed on ubuntu-24.04 GitHub runners
+          # under $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/
+          echo "y" | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager \
+            "ndk;${{ env.NDK_VERSION }}" 2>&1 | tail -5
+
+          echo "NDK_ROOT=$ANDROID_SDK_ROOT/ndk/${{ env.NDK_VERSION }}" >> $GITHUB_ENV
+          echo "PREBUILT=$ANDROID_SDK_ROOT/ndk/${{ env.NDK_VERSION }}/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_ENV
+
+      # ── 3. Cross-compile velc ──────────────────────────────────────
+      - name: Cross-compile velc for ${{ env.ABI }}
+        run: |
+          CLANG="$PREBUILT/${{ env.TRIPLE }}${{ env.API_LEVEL }}-clang"
+
+          echo "Using compiler: $CLANG"
+          $CLANG --version
+
+          # Exact flags from the repo's own Makefile, plus the three
+          # Android-specific flags the NDK clang needs:
+          #   -fPIE / -pie   position-independent executable (required by
+          #                  Android's linker since API 21)
+          #   -static        fully static: no dependency on Android's libc
+          #                  version being exactly what we compiled against
+          #                  (the app extracts velc into a private dir and
+          #                  exec's it — a static binary sidesteps any
+          #                  /system/lib64/libc.so version skew entirely)
+          $CLANG \
+            -O2 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare \
+            -fPIE -pie -static \
+            -o velc_arm64 \
+            main.c lexer.c parser.c codegen.c module.c
+
+          echo "velc_arm64 built:"
+          ls -lh velc_arm64
+          file velc_arm64
+
+      # ── 4. Copy NDK as + ld ────────────────────────────────────────
+      - name: Copy NDK assembler and linker
+        run: |
+          # llvm-mc is the LLVM machine-code assembler — already
+          # on PATH in the app via ToolchainService as `as`
+          cp "$PREBUILT/llvm-mc"  ./as_arm64
+          # ld.lld is LLVM's linker — already what velc's
+          # --target aarch64-linux-android path invokes via VELOCITY_NDK_LD
+          cp "$PREBUILT/ld.lld"   ./ld_arm64
+
+          echo "Copied:"
+          ls -lh as_arm64 ld_arm64
+          file as_arm64 ld_arm64
+
+      # ── 5. Cross-compile vpm using the freshly-built velc ──────────
+      - name: Cross-compile vpm for ${{ env.ABI }}
+        run: |
+          # velc compiles vpm/src/main.vel → a static arm64 binary by
+          # shelling out to the NDK's own `as` and `ld.lld` — point it
+          # at them via the VELOCITY_NDK_* env vars that main.c already
+          # reads (see ToolchainService's doc comment for the same vars).
+          CLANG="$PREBUILT/${{ env.TRIPLE }}${{ env.API_LEVEL }}-clang"
+
+          VELOCITY_NDK_AS="$PREBUILT/llvm-mc" \
+          VELOCITY_NDK_CLANG="$CLANG" \
+          VELOCITY_NDK_LD="$PREBUILT/ld.lld" \
+            ./velc_arm64 vpm/src/main.vel \
+              --target ${{ env.TRIPLE }}-android \
+              --stdlib stdlib \
+              -o vpm_arm64
+
+          echo "vpm_arm64 built:"
+          ls -lh vpm_arm64
+          file vpm_arm64
+
+      # ── 6. Assemble the toolchain bundle ───────────────────────────
+      - name: Assemble toolchain bundle
+        run: |
+          BUNDLE=toolchain-${{ env.ABI }}
+          mkdir -p $BUNDLE/usr/bin $BUNDLE/usr/lib/velocity
+
+          # Rename to the short names ToolchainService looks for in
+          # usr/bin/ (velc, as, ld, vpm — no _arm64 suffix in the app)
+          cp velc_arm64  $BUNDLE/usr/bin/velc
+          cp as_arm64    $BUNDLE/usr/bin/as
+          cp ld_arm64    $BUNDLE/usr/bin/ld
+          cp vpm_arm64   $BUNDLE/usr/bin/vpm
+          chmod 755 $BUNDLE/usr/bin/*
+
+          # stdlib/ — only the files the aarch64 target actually needs:
+          # the *_aarch64.s runtime sidecars and the .vel module sources.
+          # The x86 .asm files are NASM syntax and won't assemble with
+          # llvm-mc on arm64 — exclude them explicitly so the asset
+          # bundle doesn't carry dead weight the device can't use.
+          for f in stdlib/*_aarch64.s stdlib/*.vel; do
+            [ -f "$f" ] && cp "$f" $BUNDLE/usr/lib/velocity/
+          done
+
+          echo "Bundle contents:"
+          find $BUNDLE -type f | sort
+          echo ""
+          du -sh $BUNDLE
+
+          zip -r $BUNDLE.zip $BUNDLE
+          ls -lh $BUNDLE.zip
+
+      # ── 7. Upload as workflow artifact ─────────────────────────────
+      - name: Upload toolchain artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: toolchain-arm64-v8a
+          path: toolchain-${{ env.ABI }}.zip
+          retention-days: 30
+
+      # ── 8. Attach to GitHub release (only on tag push) ─────────────
+      - name: Upload to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: toolchain-${{ env.ABI }}.zip
+          body: |
+            ## Velocity IDE — Android arm64-v8a toolchain
+
+            Cross-compiled with NDK ${{ env.NDK_VERSION }}, API ${{ env.API_LEVEL }}.
+
+            **Contents of `toolchain-arm64-v8a.zip`:**
+            ```
+            usr/bin/velc    — Velocity compiler
+            usr/bin/as      — LLVM assembler (llvm-mc)
+            usr/bin/ld      — LLVM linker (ld.lld)
+            usr/bin/vpm     — Velocity package manager
+            usr/lib/velocity/   — stdlib (*_aarch64.s + .vel sources)
+            ```
+
+            **How to use:**
+            1. Unzip
+            2. Copy the **contents** of `toolchain-arm64-v8a/` into:
+               `assets/toolchain/arm64-v8a/`
+               in the Velocity IDE Flutter project root (NOT android/app/src/main/assets/ —
+               Flutter's rootBundle only sees assets declared under the project root's assets/ folder)
+            3. Rebuild the Flutter APK

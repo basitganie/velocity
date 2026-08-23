@@ -1,0 +1,68 @@
+anaw io;
+anaw net;
+anaw memory;
+anaw http;
+
+kar main() -> adad {
+    io.chhaap("Velocity HTTP server on :8080\n");
+    io.chhaap("Try: curl http://localhost:8080/\n\n");
+    ath file = io.file_read("tests/test.html");
+    ath srv = http.server(8080);
+    agar srv == 0 - 1 {
+        io.chhaap("ERROR: could not bind :8080\n");
+        chu 1;
+    }
+
+    ath mut running = 1;
+    yeli running == 1 {
+        ath req = http.next(srv);
+        agar req != 0 {
+            ath m   = http.method(req);
+            ath p   = http.path(req);
+            ath cfd = http.fd(req);
+            io.chhaap("< %s %s\n", m, p);
+
+            agar memory.strcmp(p, "/") == 0 {
+                http.ok_html(cfd, "<html><body><h1>Salam from Velocity!</h1><p>A native HTTP server in a Kashmiri/Urdu language.</p><br><video src=\"/mnt/c/Users/LENOVO/Videos/MOVIES/Obsession.mkv\"></video><br><a href='/json'>JSON</a> | <a href='/quit'>Quit</a></body></html>");
+            }
+
+            agar memory.strcmp(p, "/json") == 0 {
+                http.ok_json(cfd, "{\"status\":\"ok\",\"lang\":\"Velocity\",\"keywords\":\"Kashmiri/Urdu\",\"version\":\"0.3.1\"}");
+            }
+
+            agar memory.strcmp(p, "/echo") == 0 {
+                ath bptr = http.body(req);
+                ath blen = http.body_len(req);
+                agar blen > 0 {
+                    http.respond(cfd, 200, "text/plain; charset=utf-8", bptr, blen);
+                }
+                agar blen == 0 {
+                    http.ok_text(cfd, "(empty body)");
+                }
+            }
+
+            agar memory.strcmp(p, "/quit") == 0 {
+                http.ok_text(cfd, "server stopped\n");
+                http.done(req);
+                running = 0;
+                pakh;
+            }
+
+            agar memory.strcmp(p, "/") != 0 {
+                agar memory.strcmp(p, "/json") != 0 {
+                    agar memory.strcmp(p, "/echo") != 0 {
+                        agar memory.strcmp(p, "/quit") != 0 {
+                            http.not_found(cfd);
+                        }
+                    }
+                }
+            }
+
+            http.done(req);
+        }
+    }
+
+    net.close(srv);
+    io.chhaap("server stopped.\n");
+    chu 0;
+}

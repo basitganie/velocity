@@ -1,128 +1,161 @@
-# Standard Json Parser for velocity...
+# Standard JSON Parser for Velocity
+# Dict is heap-allocated; all functions take adad (raw pointer).
+# Layout: [+0]=keys_ptr [+8]=vals_ptr [+16]=count
+# keys and vals are arrays of lafz (pointer arrays).
 
 anaw io;
 anaw lafz;
+anaw memory;
 
 saabit DICT_CAP = 64;
 
-bina Dict {
-    keys:  [lafz];
-    vals:  [lafz];
-    count: adad;
-}
-
 # =========================================
-# DICT CORE
+# DICT CORE  (pointer-based, no structs)
 # =========================================
 
-kar dict_new() -> Dict {
-    ath mut keys: [lafz] = [
-        "","","","","","","","","","","","","","","","",
-        "","","","","","","","","","","","","","","","",
-        "","","","","","","","","","","","","","","","",
-        "","","","","","","","","","","","","","","",""];
-    ath mut vals: [lafz] = [
-        "","","","","","","","","","","","","","","","",
-        "","","","","","","","","","","","","","","","",
-        "","","","","","","","","","","","","","","","",
-        "","","","","","","","","","","","","","","",""];
-    chu Dict{ keys: keys, vals: vals, count: 0 };
-}
-
-kar dict_set(&d: Dict, key: lafz, val: lafz) -> khali {
-    /* update existing key */
+# Allocate a new Dict on the heap, return its adad address.
+kar dict_new() -> adad {
+    ath d = memory.malloc(24);          # 3 fields * 8 bytes
+    # allocate keys and vals arrays: DICT_CAP * 8 bytes each
+    ath keys = memory.malloc(DICT_CAP * 8);
+    ath vals = memory.malloc(DICT_CAP * 8);
+    # zero-fill with empty strings
     ath mut i = 0;
-    yeli i < d.count {
-        agar lafz.eq(d.keys[i], key) {
-            d.vals[i] = val;
-            chu;
+    yeli i < DICT_CAP {
+        memory.store64(keys + i * 8, memory.as_ptr(""));
+        memory.store64(vals + i * 8, memory.as_ptr(""));
+        i = i + 1;
+    }
+    memory.store64(d,      keys);
+    memory.store64(d + 8,  vals);
+    memory.store64(d + 16, 0);
+    chu d;
+}
+
+kar dict_count(d: adad) -> adad {
+    chu memory.load64(d + 16);
+}
+
+kar dict_keys_ptr(d: adad) -> adad {
+    chu memory.load64(d);
+}
+
+kar dict_vals_ptr(d: adad) -> adad {
+    chu memory.load64(d + 8);
+}
+
+kar dict_set(d: adad, key: lafz, val: lafz) -> adad {
+    ath keys = dict_keys_ptr(d);
+    ath vals = dict_vals_ptr(d);
+    ath cnt  = dict_count(d);
+    # update existing
+    ath mut i = 0;
+    yeli i < cnt {
+        ath k = memory.load64(keys + i * 8);
+        agar lafz.eq(k, key) {
+            memory.store64(vals + i * 8, memory.as_ptr(val));
+            chu 0;
         }
         i = i + 1;
     }
-    /* insert new */
-    agar d.count < DICT_CAP {
-        d.keys[d.count] = key;
-        d.vals[d.count] = val;
-        d.count = d.count + 1;
+    # insert new
+    agar cnt < DICT_CAP {
+        memory.store64(keys + cnt * 8, memory.as_ptr(key));
+        memory.store64(vals + cnt * 8, memory.as_ptr(val));
+        memory.store64(d + 16, cnt + 1);
     }
+    chu 0;
 }
 
-kar dict_get(&d: Dict, key: lafz) -> lafz {
+kar dict_get(d: adad, key: lafz) -> lafz {
+    ath keys = dict_keys_ptr(d);
+    ath vals = dict_vals_ptr(d);
+    ath cnt  = dict_count(d);
     ath mut i = 0;
-    yeli i < d.count {
-        agar lafz.eq(d.keys[i], key) {
-            chu d.vals[i];
+    yeli i < cnt {
+        ath k = memory.load64(keys + i * 8);
+        agar lafz.eq(k, key) {
+            chu memory.load64(vals + i * 8);
         }
         i = i + 1;
     }
     chu "";
 }
 
-kar dict_has(&d: Dict, key: lafz) -> adad {
+kar dict_has(d: adad, key: lafz) -> adad {
+    ath keys = dict_keys_ptr(d);
+    ath cnt  = dict_count(d);
     ath mut i = 0;
-    yeli i < d.count {
-        agar lafz.eq(d.keys[i], key) { chu poz; }
+    yeli i < cnt {
+        ath k = memory.load64(keys + i * 8);
+        agar lafz.eq(k, key) { chu 1; }
         i = i + 1;
     }
-    chu apuz;
+    chu 0;
 }
 
-kar dict_del(&d: Dict, key: lafz) -> khali {
+kar dict_del(d: adad, key: lafz) -> adad {
+    ath keys = dict_keys_ptr(d);
+    ath vals = dict_vals_ptr(d);
+    ath cnt  = dict_count(d);
     ath mut i = 0;
-    yeli i < d.count {
-        agar lafz.eq(d.keys[i], key) {
-            /* shift remaining entries left */
+    yeli i < cnt {
+        ath k = memory.load64(keys + i * 8);
+        agar lafz.eq(k, key) {
             ath mut j = i;
-            yeli j < d.count - 1 {
-                d.keys[j] = d.keys[j + 1];
-                d.vals[j] = d.vals[j + 1];
+            yeli j < cnt - 1 {
+                memory.store64(keys + j * 8, memory.load64(keys + (j + 1) * 8));
+                memory.store64(vals + j * 8, memory.load64(vals + (j + 1) * 8));
                 j = j + 1;
             }
-            d.count = d.count - 1;
-            chu;
+            memory.store64(d + 16, cnt - 1);
+            chu 0;
         }
         i = i + 1;
     }
+    chu 0;
 }
 
-kar dict_print(&d: Dict) -> khali {
-    io.chhaap("Dict(%d) {\n", d.count);
+kar dict_print(d: adad) -> adad {
+    ath keys = dict_keys_ptr(d);
+    ath vals = dict_vals_ptr(d);
+    ath cnt  = dict_count(d);
+    io.chhaap("Dict(%d) {\n", cnt);
     ath mut i = 0;
-    yeli i < d.count {
-        io.chhaap("  \"%s\": \"%s\"\n", d.keys[i], d.vals[i]);
+    yeli i < cnt {
+        io.chhaap("  \"%s\": \"%s\"\n",
+            memory.load64(keys + i * 8),
+            memory.load64(vals + i * 8));
         i = i + 1;
     }
     io.chhaap("}\n");
+    chu 0;
 }
 
 # =========================================
-# SERIALIZE: Dict -> JSON string in [harf] buf
-#
-# Writes:  {"key1":"val1","key2":"val2",...}
-# Uses io.chhaap into a temp approach:
-# we write char-by-char into buf.
+# SERIALIZE: Dict -> JSON string
 # =========================================
 
-kar json_write_str(buf: [harf], &pos: adad, s: lafz) -> khali {
-    /* write a lafz char by char into buf until null */
+kar json_write_char(buf: [harf], &pos: adad, c: adad) -> adad {
+    buf[pos] = c;
+    pos = pos + 1;
+    chu 0;
+}
+
+kar json_write_str_escaped(buf: [harf], &pos: adad, s: lafz) -> adad {
     ath mut i = 0;
-    ath mut going = poz;
+    ath mut going = 1;
     yeli going {
         ath c = lafz.char_at(s, i);
-        agar c == 0 { going = apuz; }
+        agar c == 0 { going = 0; }
         agar going {
-            /* escape backslash and double-quote */
-            agar c == 92 {   /* \ */
-                buf[pos] = 92;
-                pos = pos + 1;
-                buf[pos] = 92;
-                pos = pos + 1;
+            agar c == 92 {
+                buf[pos] = 92; pos = pos + 1;
+                buf[pos] = 92; pos = pos + 1;
             }
-            agar c != 92 wa c == 34 {  # " # 
-                buf[pos] = 92;
-                pos = pos + 1;
-                buf[pos] = 34;
-                pos = pos + 1;
+            agar c != 92 wa c == 34 {
+                buf[pos] = 92; pos = pos + 1;
+                buf[pos] = 34; pos = pos + 1;
             }
             agar c != 92 wa c != 34 {
                 buf[pos] = c;
@@ -131,195 +164,170 @@ kar json_write_str(buf: [harf], &pos: adad, s: lafz) -> khali {
             i = i + 1;
         }
     }
+    chu 0;
 }
 
-kar dict_to_json(&d: Dict, buf: [harf]) -> khali {
+kar dict_to_json(d: adad, buf: [harf]) -> adad {
+    ath keys = dict_keys_ptr(d);
+    ath vals = dict_vals_ptr(d);
+    ath cnt  = dict_count(d);
     ath mut pos = 0;
-
-    buf[pos] = 123;   /* { */
-    pos = pos + 1;
-
+    buf[pos] = 123; pos = pos + 1;
     ath mut i = 0;
-    yeli i < d.count {
-
-        buf[pos] = 34;   # /* " */
-        pos = pos + 1;
-        json_write_str(buf, &pos, d.keys[i]);
-        buf[pos] = 34;  #  /* " */
-        pos = pos + 1;
-        buf[pos] = 58;   # /* : */
-        pos = pos + 1;
-        buf[pos] = 34;  #  /* " */
-        pos = pos + 1;
-        json_write_str(buf, &pos, d.vals[i]);
-        buf[pos] = 34;   # /* " */
-        pos = pos + 1;
-
-        agar i < d.count - 1 {
-            buf[pos] = 44;   /* , */
-            pos = pos + 1;
+    yeli i < cnt {
+        buf[pos] = 34; pos = pos + 1;
+        json_write_str_escaped(buf, &pos, memory.load64(keys + i * 8));
+        buf[pos] = 34; pos = pos + 1;
+        buf[pos] = 58; pos = pos + 1;
+        buf[pos] = 34; pos = pos + 1;
+        json_write_str_escaped(buf, &pos, memory.load64(vals + i * 8));
+        buf[pos] = 34; pos = pos + 1;
+        agar i < cnt - 1 {
+            buf[pos] = 44; pos = pos + 1;
         }
-
         i = i + 1;
     }
-
-    buf[pos] = 125;   /* } */
-    pos = pos + 1;
-    buf[pos] = 0;     /* null terminate */
+    buf[pos] = 125; pos = pos + 1;
+    buf[pos] = 0;
+    chu 0;
 }
 
 # =========================================
-# DESERIALIZE: JSON string -> Dict
-#
-# Handles flat objects: {"k":"v",...}
-# Values stored into [harf] buffers inside
-# a pre-allocated DictStore passed by caller.
+# DESERIALIZE: JSON string -> Dict (adad)
 # =========================================
 
 kar is_space(ch: adad) -> adad {
-    agar ch == 32 { chu poz; }
-    agar ch == 9  { chu poz; }
-    agar ch == 10 { chu poz; }
-    agar ch == 13 { chu poz; }
-    chu apuz;
+    agar ch == 32 { chu 1; }
+    agar ch == 9  { chu 1; }
+    agar ch == 10 { chu 1; }
+    agar ch == 13 { chu 1; }
+    chu 0;
 }
 
-/* read a quoted JSON string from src at pos into buf.
-   pos should be ON the opening quote.
-   advances pos past the closing quote.
-   returns number of chars written. */
-kar json_read_str(
-    src: lafz,
-    &pos: adad,
-    buf: [harf],
-    bmax: adad
-) -> adad {
-    # /* expect opening "  (34) */
-    agar lafz.char_at(src, pos) != 34 { chu 0; }
-    pos = pos + 1;
-
-    ath mut i = 0;
-    ath mut going = poz;
+kar skip_ws(src: lafz, &pos: adad) -> adad {
+    ath mut going = 1;
     yeli going {
         ath c = lafz.char_at(src, pos);
-        agar c == 0  { going = apuz; }
-        agar c == 34 { going = apuz; }  # /* closing " */
-        agar going {
-            #      /* handle escape sequences */
-            agar c == 92 {   /* backslash */
-                pos = pos + 1;
-                ath c2 = lafz.char_at(src, pos);
-                agar c2 == 110 { buf[i] = 10; }   /* \n */
-                agar c2 == 116 { buf[i] = 9;  }   /* \t */
-                agar c2 == 114 { buf[i] = 13; }   /* \r */
-                agar c2 != 110 wa c2 != 116 wa c2 != 114 {
-                    buf[i] = c2;          #     /* \\ \" etc */
+        agar c == 0 { going = 0; }
+        agar going wa is_space(c) { pos = pos + 1; }
+        agar going wa !is_space(c) { going = 0; }
+    }
+    chu 0;
+}
+
+kar json_read_str(src: lafz, &pos: adad, buf: [harf], bmax: adad) -> adad {
+    ath mut i = 0;
+    agar lafz.char_at(src, pos) == 34 {
+        pos = pos + 1;
+        ath mut going = 1;
+        yeli going {
+            ath c = lafz.char_at(src, pos);
+            agar c == 0  { going = 0; }
+            agar c == 34 { going = 0; }
+            agar going {
+                agar c == 92 {
+                    pos = pos + 1;
+                    ath c2 = lafz.char_at(src, pos);
+                    agar c2 == 110 { buf[i] = 10; }
+                    agar c2 == 116 { buf[i] = 9;  }
+                    agar c2 == 114 { buf[i] = 13; }
+                    agar c2 != 110 wa c2 != 116 wa c2 != 114 { buf[i] = c2; }
                 }
+                agar c != 92 wa i < bmax - 1 { buf[i] = c; }
+                i = i + 1;
+                pos = pos + 1;
             }
-            agar c != 92 wa i < bmax - 1 {
-                buf[i] = c;
-            }
-            i = i + 1;
+        }
+        buf[i] = 0;
+        agar lafz.char_at(src, pos) == 34 { pos = pos + 1; }
+    } nate {
+        /* unquoted: number, bool, null -- skip arrays/objects */
+        agar lafz.char_at(src, pos) == 91 {
+            /* array value: skip until matching ] */
+            ath mut depth = 1;
             pos = pos + 1;
+            ath mut going2 = 1;
+            yeli going2 {
+                ath ac = lafz.char_at(src, pos);
+                agar ac == 0  { going2 = 0; }
+                agar ac == 91 { depth = depth + 1; pos = pos + 1; }
+                agar ac == 93 {
+                    depth = depth - 1;
+                    pos = pos + 1;
+                    agar depth == 0 { going2 = 0; }
+                }
+                agar ac != 0 wa ac != 91 wa ac != 93 { pos = pos + 1; }
+            }
+            buf[0] = 0;
+        } nate {
+            agar lafz.char_at(src, pos) == 123 {
+                /* nested object: skip until matching } */
+                ath mut depth2 = 1;
+                pos = pos + 1;
+                ath mut going3 = 1;
+                yeli going3 {
+                    ath oc = lafz.char_at(src, pos);
+                    agar oc == 0   { going3 = 0; }
+                    agar oc == 123 { depth2 = depth2 + 1; pos = pos + 1; }
+                    agar oc == 125 {
+                        depth2 = depth2 - 1;
+                        pos = pos + 1;
+                        agar depth2 == 0 { going3 = 0; }
+                    }
+                    agar oc != 0 wa oc != 123 wa oc != 125 { pos = pos + 1; }
+                }
+                buf[0] = 0;
+            } nate {
+                /* plain scalar: read until , } whitespace or end */
+                ath mut going4 = 1;
+                yeli going4 {
+                    ath uv = lafz.char_at(src, pos);
+                    agar uv == 0   { going4 = 0; }
+                    agar uv == 44  { going4 = 0; }
+                    agar uv == 125 { going4 = 0; }
+                    agar is_space(uv) { going4 = 0; }
+                    agar going4 wa i < bmax - 1 {
+                        buf[i] = uv;
+                        i = i + 1;
+                        pos = pos + 1;
+                    }
+                }
+                buf[i] = 0;
+            }
         }
     }
-    buf[i] = 0;
-    # /* consume closing " */
-    agar lafz.char_at(src, pos) == 34 { pos = pos + 1; }
     chu i;
 }
 
-/* DictStore: holds [harf] value buffers for up to DICT_CAP entries.
-   Caller allocates this on the stack so each val has its own memory. */
-bina DictStore {
-    bufs: [harf];   /* flat 64*128 = 8192 byte region — not ideal but works */
-}
-
-/* Simpler approach: caller passes parallel [harf] key+val buf arrays.
-   Since we can't do 2D arrays easily, we use a single flat buf and
-   store each value at offset i*128. */
-
-kar dict_from_json(src: lafz, &d: Dict) -> khali {
-    ath n   = len(src);
+kar dict_from_json(src: lafz) -> adad {
+    ath d   = dict_new();
     ath mut pos = 0;
 
-    /* skip whitespace */
-    ath mut g0 = poz;
-    yeli g0 {
-        ath c0 = lafz.char_at(src, pos);
-        agar c0 == 0  { g0 = apuz; }
-        agar is_space(c0) wa g0 { pos = pos + 1; }
-        agar !is_space(c0) { g0 = apuz; }
-    }
-
-    /* expect { */
-    agar lafz.char_at(src, pos) != 123 { chu; }
+    skip_ws(src, &pos);
+    agar lafz.char_at(src, pos) != 123 { chu d; }
     pos = pos + 1;
 
-    ath mut going = poz;
+    ath mut kbuf: [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    ath mut vbuf: [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+
+    ath mut going = 1;
     yeli going {
-
-        /* skip whitespace */
-        ath mut gs = poz;
-        yeli gs {
-            ath cs = lafz.char_at(src, pos);
-            agar cs == 0  { gs = apuz; }
-            agar is_space(cs) wa gs { pos = pos + 1; }
-            agar !is_space(cs) { gs = apuz; }
-        }
-
+        skip_ws(src, &pos);
         ath c = lafz.char_at(src, pos);
-
-        /* end of object */
-        agar c == 125 { going = apuz; }   /* } */
-        agar c == 0   { going = apuz; }
-
+        agar c == 125 { going = 0; }
+        agar c == 0   { going = 0; }
         agar going {
-            /* read key */
-            ath mut kbuf: [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
             json_read_str(src, &pos, kbuf, 64);
-
-            /* skip whitespace */
-            ath mut gs2 = poz;
-            yeli gs2 {
-                ath cs2 = lafz.char_at(src, pos);
-                agar cs2 == 0  { gs2 = apuz; }
-                agar is_space(cs2) wa gs2 { pos = pos + 1; }
-                agar !is_space(cs2) { gs2 = apuz; }
-            }
-
-            /* expect : */
+            skip_ws(src, &pos);
             agar lafz.char_at(src, pos) == 58 { pos = pos + 1; }
-
-            /* skip whitespace */
-            ath mut gs3 = poz;
-            yeli gs3 {
-                ath cs3 = lafz.char_at(src, pos);
-                agar cs3 == 0  { gs3 = apuz; }
-                agar is_space(cs3) wa gs3 { pos = pos + 1; }
-                agar !is_space(cs3) { gs3 = apuz; }
-            }
-
-            /* read value */
-            ath mut vbuf: [harf] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+            skip_ws(src, &pos);
             json_read_str(src, &pos, vbuf, 128);
-
-            /* store into dict — key as lafz literal cast, val as [harf] cast */
-            ath key: lafz = kbuf;
-            ath val: lafz = vbuf;
-            dict_set(&d, key, val);
-
-            /* skip whitespace */
-            ath mut gs4 = poz;
-            yeli gs4 {
-                ath cs4 = lafz.char_at(src, pos);
-                agar cs4 == 0  { gs4 = apuz; }
-                agar is_space(cs4) wa gs4 { pos = pos + 1; }
-                agar !is_space(cs4) { gs4 = apuz; }
-            }
-
-            /* skip optional comma */
+            ath key = lafz.concat("", kbuf);
+            ath val = lafz.concat("", vbuf);
+            dict_set(d, key, val);
+            skip_ws(src, &pos);
             agar lafz.char_at(src, pos) == 44 { pos = pos + 1; }
         }
     }
+    chu d;
 }

@@ -59,6 +59,10 @@ kar main() -> adad {
     n *= 2;   io.chhaap("after *=2  : %d\n", n);
     n /= 4;   io.chhaap("after /=4  : %d\n", n);
     n %= 3;   io.chhaap("after %%=3  : %d\n", n);
-
+    
+    ath mut optional: adad? = null;
+    io.debug(optional);
+    io.debug(optional ?? 14);
+    
     chu 0;
 }

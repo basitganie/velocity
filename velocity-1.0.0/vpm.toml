@@ -1,7 +1,8 @@
 [package]
-name = "velocity-1.0.0"
-version = "0.1.0"
+name = "velocity"
+version = "1.0.0"
 edition = "2026"
 
 [build]
 output = "build/velc"
+

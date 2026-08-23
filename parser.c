@@ -29,6 +29,50 @@ typedef struct {
 static EnumConst g_enum_consts[4096];
 static int g_enum_const_count = 0;
 
+static double parse_float_literal_portable(const char *s) {
+    const unsigned char *p = (const unsigned char*)s;
+    bool neg = false;
+    if (*p == '+' || *p == '-') {
+        neg = (*p == '-');
+        p++;
+    }
+
+    double value = 0.0;
+    while (isdigit(*p)) {
+        value = value * 10.0 + (double)(*p - '0');
+        p++;
+    }
+
+    if (*p == '.' || *p == ',') {
+        double place = 0.1;
+        p++;
+        while (isdigit(*p)) {
+            value += (double)(*p - '0') * place;
+            place *= 0.1;
+            p++;
+        }
+    }
+
+    if (*p == 'e' || *p == 'E') {
+        bool exp_neg = false;
+        int exp = 0;
+        p++;
+        if (*p == '+' || *p == '-') {
+            exp_neg = (*p == '-');
+            p++;
+        }
+        while (isdigit(*p)) {
+            exp = exp * 10 + (*p - '0');
+            p++;
+        }
+        double scale = 1.0;
+        while (exp-- > 0) scale *= 10.0;
+        value = exp_neg ? value / scale : value * scale;
+    }
+
+    return neg ? -value : value;
+}
+
 static bool enum_const_lookup(const char *name, long long *out) {
     for (int i = 0; i < g_enum_const_count; i++) {
         if (strcmp(g_enum_consts[i].name, name) == 0) {
@@ -144,9 +188,17 @@ static ValueType parse_type(Parser *parser, TypeInfo **out_info) {
     if (tok.type == TOK_STAR) {
         parser_advance(parser);
         TypeInfo *inner_info = NULL;
-        parse_type(parser, &inner_info);
-        if (inner_info) free(inner_info);
-        if (out_info) *out_info = NULL;
+        ValueType inner_type = parse_type(parser, &inner_info);
+        if (out_info) {
+            TypeInfo *ti = (TypeInfo*)calloc(1, sizeof(TypeInfo));
+            if (!ti) error(ERR_FATAL, "Out of memory");
+            ti->kind = TYPE_PTR;
+            ti->elem_type = inner_type;
+            ti->elem_typeinfo = inner_info;
+            *out_info = ti;
+        } else if (inner_info) {
+            typeinfo_free(inner_info);
+        }
         return TYPE_PTR;
     }
 
@@ -674,16 +726,7 @@ static ASTNode* parse_primary(Parser *p) {
     if (cur.type == TOK_FLOAT) {
         ASTNode *n = ast_node_new(AST_FLOAT);
         n->line = cur.line; n->column = cur.column;
-        /* Locale-independent float parse: Windows users may have ',' decimal
-           locale, which would make strtod("3.14") parse as 3. */
-        const char *s = cur.value;
-        char tmp[MAX_TOKEN_LEN];
-        size_t k = 0;
-        for (; s[k] && k < sizeof(tmp) - 1; k++) {
-            tmp[k] = (s[k] == ',') ? '.' : s[k];
-        }
-        tmp[k] = '\0';
-        n->data.float_lit.value = strtod(tmp, NULL);
+        n->data.float_lit.value = parse_float_literal_portable(cur.value);
         n->data.float_lit.type  = TYPE_F64;
         parser_advance(p);
         return n;

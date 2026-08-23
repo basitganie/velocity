@@ -14,12 +14,13 @@ kar main() -> adad {
     }
 
     ath win = sdl2.create_window(
-        "Velocity — SDL2 Demo",
+        "Velocity - SDL2 Demo",
         SDL_WINDOW_CENTERED, SDL_WINDOW_CENTERED,
         SCREEN_W, SCREEN_H,
         SDL_WINDOW_SHOWN
     );
-
+    agar na win {io.chhaap("Window Init Error: %s\n", sdl2.get_error()); chu -1;}
+    
     ath ren = sdl2.create_renderer(win, -1,
         SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
 

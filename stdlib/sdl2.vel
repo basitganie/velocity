@@ -36,10 +36,10 @@ saabit SDL_MOUSEWHEEL    = 1027;
 saabit SDLK_ESCAPE  = 27;
 saabit SDLK_RETURN  = 13;
 saabit SDLK_SPACE   = 32;
-saabit SDLK_UP      = 1073741906;
-saabit SDLK_DOWN    = 1073741905;
-saabit SDLK_LEFT    = 1073741904;
-saabit SDLK_RIGHT   = 1073741903;
+saabit SDLK_UP      = 26 #1073741906;
+saabit SDLK_DOWN    = 22 #1073741905;
+saabit SDLK_LEFT    =  4 #1073741904;
+saabit SDLK_RIGHT   =  7 #1073741903;
 
 # keys
 saabit SDLK_0 = 48;

@@ -95,7 +95,7 @@ kar bdir_cell() -> adad {
        saabit.  Simplest portable approach: re-use the heap each call
        after checking a sentinel. */
     ath p: adad = memory.malloc(16);
-    memory.store8(p,     0);   /* store_bdir(bdir_cell, 0 initially */
+    memory.store64(p,     0);   /* store_bdir(bdir_cell, 0 initially */
     memory.store8(p + 8, 1);   /* sentinel: allocated        */
     chu p;
 }
@@ -106,11 +106,11 @@ kar bdir_cell() -> adad {
 
 kar load_bdir(cell: adad) -> adad {
     agar cell == 0 { chu 0; }
-    chu memory.load8(cell);
+    chu memory.load64(cell);
 }
 
 kar store_bdir(cell: adad, val: adad) -> khali {
-    agar cell != 0 { memory.store8(cell, val); }
+    agar cell != 0 { memory.store64(cell, val); }
 }
 
 
@@ -168,13 +168,13 @@ kar module_manager_add_search_path(&mgr: ModuleManager, path: adad) -> khali {
     /* dedup */
     ath mut i: adad = 0;
     yeli i < mgr.search_path_count {
-        ath ep: adad = memory.load8(mgr.search_paths + i * 8);
+        ath ep: adad = memory.load64(mgr.search_paths + i * 8);
         agar memory.strcmp(ep, path) == 0 { chu; }
         i += 1;
     }
 
     ath dup: adad = str_dup_mod(path);
-    memory.store8(mgr.search_paths + mgr.search_path_count * 8, dup);
+    memory.store64(mgr.search_paths + mgr.search_path_count * 8, dup);
     mgr.search_path_count += 1;
 }
 
@@ -275,7 +275,7 @@ kar module_manager_find_module(&mgr: ModuleManager, name: adad) -> adad {
     ath nlen: adad = memory.strlen(name);
     ath mut i: adad = 0;
     yeli i < mgr.search_path_count {
-        ath sp: adad = memory.load8(mgr.search_paths + i * 8);
+        ath sp: adad = memory.load64(mgr.search_paths + i * 8);
 
         /* try .vel */
         ath try_vel: adad = path_join(sp, name);
@@ -311,7 +311,7 @@ kar module_manager_find_asm(&mgr: ModuleManager, name: adad) -> adad {
     ath nlen: adad = memory.strlen(name);
     ath mut i: adad = 0;
     yeli i < mgr.search_path_count {
-        ath sp: adad = memory.load8(mgr.search_paths + i * 8);
+        ath sp: adad = memory.load64(mgr.search_paths + i * 8);
         ath ext: adad = memory.malloc(nlen + 6);
         memory.memcpy(ext, name, nlen);
         memory.memcpy(ext + nlen, ".asm", 5);
@@ -370,7 +370,7 @@ kar module_manager_load_module(&mgr: ModuleManager, module_name: adad,
     ath mut i: adad = 0;
     yeli i < mgr.import_count {
         ath entry: adad = mgr.imports + i * IMP_ENTRY_SIZE;
-        ath ep:    adad = memory.load8(entry + IMP_MOD_NAME);
+        ath ep:    adad = memory.load64(entry + IMP_MOD_NAME);
         agar memory.strcmp(ep, module_name) == 0 { chu 1; }
         i += 1;
     }
@@ -393,7 +393,7 @@ kar module_manager_load_module(&mgr: ModuleManager, module_name: adad,
         io.chhaap("  Searched:\n");
         ath mut si: adad = 0;
         yeli si < mgr.search_path_count {
-            ath sp: adad = memory.load8(mgr.search_paths + si * 8);
+            ath sp: adad = memory.load64(mgr.search_paths + si * 8);
             io.chhaap("    %s\n", sp as lafz);
             si += 1;
         }
@@ -424,16 +424,16 @@ kar module_manager_load_module(&mgr: ModuleManager, module_name: adad,
 
     /* write entry */
     ath entry2: adad = mgr.imports + mgr.import_count * IMP_ENTRY_SIZE;
-    memory.store8(entry2 + IMP_MOD_NAME,   str_dup_mod(module_name));
-    memory.store8(entry2 + IMP_FILE_PATH,  primary);
+    memory.store64(entry2 + IMP_MOD_NAME,   str_dup_mod(module_name));
+    memory.store64(entry2 + IMP_FILE_PATH,  primary);
     ath mut _asp: adad = 0;
     agar asm_path != 0 { _asp = asm_path; }
-    memory.store8(entry2 + IMP_ASM_PATH, _asp);
+    memory.store64(entry2 + IMP_ASM_PATH, _asp);
     memory.store8(entry2 + IMP_IS_ASM,     is_asm_primary);
     memory.store8(entry2 + IMP_IS_STD,     0);
 
     ath lflags: adad = builtin_link_flags(module_name, is_windows);
-    memory.store8(entry2 + IMP_LINK_FLAGS, lflags);
+    memory.store64(entry2 + IMP_LINK_FLAGS, lflags);
 
     mgr.import_count += 1;
     chu 1;
@@ -445,7 +445,7 @@ kar module_manager_load_module(&mgr: ModuleManager, module_name: adad,
 kar module_manager_free(&mgr: ModuleManager) -> khali {
     ath mut i: adad = 0;
     yeli i < mgr.search_path_count {
-        ath ep: adad = memory.load8(mgr.search_paths + i * 8);
+        ath ep: adad = memory.load64(mgr.search_paths + i * 8);
         agar ep != 0 { memory.free(ep); }
         i += 1;
     }
@@ -454,10 +454,10 @@ kar module_manager_free(&mgr: ModuleManager) -> khali {
     i = 0;
     yeli i < mgr.import_count {
         ath entry: adad = mgr.imports + i * IMP_ENTRY_SIZE;
-        ath n:  adad = memory.load8(entry + IMP_MOD_NAME);
-        ath fp: adad = memory.load8(entry + IMP_FILE_PATH);
-        ath ap: adad = memory.load8(entry + IMP_ASM_PATH);
-        ath lf: adad = memory.load8(entry + IMP_LINK_FLAGS);
+        ath n:  adad = memory.load64(entry + IMP_MOD_NAME);
+        ath fp: adad = memory.load64(entry + IMP_FILE_PATH);
+        ath ap: adad = memory.load64(entry + IMP_ASM_PATH);
+        ath lf: adad = memory.load64(entry + IMP_LINK_FLAGS);
         agar n  != 0 { memory.free(n);  }
         agar fp != 0 { memory.free(fp); }
         agar ap != 0 { memory.free(ap); }

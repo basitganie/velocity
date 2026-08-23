@@ -1,3 +1,8 @@
+/* ============================================================
+   22_xml.vel -- xml module: DOM and SAX parsing
+   Run: ./velc examples/22_xml.vel -o tests/test_xml && ./tests/test_xml
+   ============================================================ */
+
 anaw io;
 anaw xml;
 anaw memory;
@@ -29,7 +34,7 @@ kar on_text(text: lafz, userdata: adad) -> adad {
 
 /* -- walk: depth-first print of all element nodes ----------- */
 
-kar walk(node: adad, depth: adad) -> khali {
+kar walk(node: adad, depth: adad) -> adad {
     agar xml.is_element(node) {
         ath mut i = 0;
         yeli i < depth {
@@ -64,15 +69,71 @@ kar text_of(node: adad, t: lafz) -> lafz {
     agar xml.is_text(ch) { chu xml.text(ch); }
     chu "";
 }
+
+/* -- write fixture files using lafz.from_harf(34) for */
+
+kar write_fixtures() -> adad {
+    ath q = lafz.from_harf(34);
+
+    ath f1 = "_xml1.xml";
+    io.file_write(f1, "<library>\n");
+    io.file_append(f1, lafz.concat("  <book id=", lafz.concat(q, lafz.concat("1", lafz.concat(q, lafz.concat(" lang=", lafz.concat(q, lafz.concat("ur", lafz.concat(q, ">\n")))))))));
+    io.file_append(f1, "    <title>Aag ka Darya</title>\n");
+    io.file_append(f1, "    <author>Qurratulain Hyder</author>\n");
+    io.file_append(f1, "    <year>1959</year>\n");
+    io.file_append(f1, "  </book>\n");
+    io.file_append(f1, lafz.concat("  <book id=", lafz.concat(q, lafz.concat("2", lafz.concat(q, lafz.concat(" lang=", lafz.concat(q, lafz.concat("en", lafz.concat(q, ">\n")))))))));
+    io.file_append(f1, "    <title>Midnight Children</title>\n");
+    io.file_append(f1, "    <author>Salman Rushdie</author>\n");
+    io.file_append(f1, "    <year>1981</year>\n");
+    io.file_append(f1, "  </book>\n");
+    io.file_append(f1, "</library>\n");
+
+    ath f2 = "_xml2.xml";
+    io.file_write(f2, "<config>\n");
+    io.file_append(f2, lafz.concat("  <debug enabled=", lafz.concat(q, lafz.concat("1", lafz.concat(q, "/>\n")))));
+    io.file_append(f2, lafz.concat("  <timeout value=", lafz.concat(q, lafz.concat("30", lafz.concat(q, "/>\n")))));
+    io.file_append(f2, "</config>\n");
+
+    ath f3 = "_xml3.xml";
+    io.file_write(f3, lafz.concat("<?xml version=", lafz.concat(q, lafz.concat("1.0", lafz.concat(q, "?>\n")))));
+    io.file_append(f3, "<!-- proverb database -->\n<proverbs>\n");
+    io.file_append(f3, lafz.concat("  <proverb lang=", lafz.concat(q, lafz.concat("ks", lafz.concat(q, ">\n")))));
+    io.file_append(f3, "    <text>Wuchh nashim baad gaash</text>\n");
+    io.file_append(f3, "    <meaning>See, then speak</meaning>\n");
+    io.file_append(f3, "  </proverb>\n</proverbs>\n");
+
+    ath f4 = "_xml4.xml";
+    io.file_write(f4, "<data>\n");
+    io.file_append(f4, lafz.concat("  <item key=", lafz.concat(q, lafz.concat("a", lafz.concat(q, ">alpha</item>\n")))));
+    io.file_append(f4, lafz.concat("  <item key=", lafz.concat(q, lafz.concat("b", lafz.concat(q, ">beta</item>\n")))));
+    io.file_append(f4, lafz.concat("  <empty x=", lafz.concat(q, lafz.concat("1", lafz.concat(q, "/>\n")))));
+    io.file_append(f4, "</data>\n");
+
+    io.file_write("_xml5.xml", "<msg>5 &lt; 10 &amp; done</msg>\n");
+}
+
+kar delete_fixtures() -> adad {
+    io.file_delete("_xml1.xml");
+    io.file_delete("_xml2.xml");
+    io.file_delete("_xml3.xml");
+    io.file_delete("_xml4.xml");
+    io.file_delete("_xml5.xml");
+    chu 0;
+}
+
 /* -- main --------------------------------------------------- */
 
 kar main() -> adad {
+    ath _wf = write_fixtures();
+
     /* 1. basic parse and navigation */
     io.chhaap("--- DOM: basic ---\n");
-    ath src1 = io.file_read("/tmp/_xml1.xml");
+    ath src1 = io.file_read("_xml1.xml");
     ath doc  = xml.parse(src1);
     agar doc == 0 {
         io.chhaap("parse failed\n");
+        ath _df = delete_fixtures();
         chu 1;
     }
     io.chhaap("root tag    : %s\n", xml.tag(doc));
@@ -141,7 +202,7 @@ kar main() -> adad {
 
     /* 8. self-closing tags */
     io.chhaap("--- DOM: self-closing ---\n");
-    ath src2 = io.file_read("/tmp/_xml2.xml");
+    ath src2 = io.file_read("_xml2.xml");
     ath cfg  = xml.parse(src2);
     ath dbg  = xml.find(cfg, "debug");
     io.chhaap("debug enabled : %s\n", xml.attr(dbg, "enabled"));
@@ -152,7 +213,7 @@ kar main() -> adad {
 
     /* 9. declaration and comments */
     io.chhaap("\n--- DOM: comments ---\n");
-    ath src3 = io.file_read("/tmp/_xml3.xml");
+    ath src3 = io.file_read("_xml3.xml");
     ath pvdb = xml.parse(src3);
     agar pvdb != 0 {
         ath pv = xml.find(pvdb, "proverb");
@@ -164,7 +225,7 @@ kar main() -> adad {
 
     /* 10. entities */
     io.chhaap("\n--- DOM: entities ---\n");
-    ath src5 = io.file_read("/tmp/_xml5.xml");
+    ath src5 = io.file_read("_xml5.xml");
     ath msgd = xml.parse(src5);
     ath msgt = xml.child(msgd, 0);
     io.chhaap("text      : %s\n", xml.text(msgt));
@@ -180,7 +241,7 @@ kar main() -> adad {
     memory.store64(handler,      open_fn);
     memory.store64(handler +  8, close_fn);
     memory.store64(handler + 16, text_fn);
-    ath src4 = io.file_read("/tmp/_xml4.xml");
+    ath src4 = io.file_read("_xml4.xml");
     ath serr = xml.sax_parse(src4, handler, 0);
     io.chhaap("sax result: %d\n", serr);
     memory.free(handler);
@@ -195,6 +256,8 @@ kar main() -> adad {
         io.chhaap("partial tag : %s\n", xml.tag(bad2));
         xml.free(bad2);
     }
+
+    ath _df = delete_fixtures();
     io.chhaap("\nDone.\n");
     chu 0;
 }

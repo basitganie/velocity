@@ -180,7 +180,6 @@ saabit TYPE_TUPLE_T = 9;
 saabit TYPE_UINT = 1;
 saabit TYPE_UINT8 = 2;
 saabit TYPE_VOID_T = 7;
-saabit TOKEN_SIZE = 528;
 saabit UOP_ADDR = 2;
 saabit UOP_BNOT = 0;
 saabit UOP_DEREF = 3;
@@ -198,7 +197,6 @@ anaw memory;
 saabit _TOK_INTEGER    = 0;
 saabit _TOK_FLOAT      = 1;
 saabit _TOK_STRING     = 2;
-saabit TOK_IDENTIFIER  = 3;
 
 saabit _TOK_HEX        = 4;
 saabit _TOK_BINARY     = 5;
@@ -207,6 +205,9 @@ saabit _TOK_PLUS       = 10;
 saabit _TOK_MINUS      = 11;
 saabit _TOK_STAR       = 12;
 saabit _TOK_SLASH      = 13;
+saabit _TOK_PCT        = 14;   /* % percent/modulo       */
+saabit _TOK_SHL        = 24;   /* << left shift          */
+saabit _TOK_SHR        = 25;   /* >> right shift         */
 saabit _TOK_PERCENT    = 14;
 saabit _TOK_AMP        = 20;
 saabit _TOK_PIPE       = 21;
@@ -260,7 +261,6 @@ saabit _TOK_AGAR       = 105;
 saabit _TOK_NATE       = 106;
 saabit _TOK_YELI       = 107;
 saabit _TOK_BAR        = 108;
-saabit TOK_ANAW        = 114;
 saabit _TOK_IN         = 109;
 saabit _TOK_BY         = 110;
 saabit _TOK_STEP       = 111;
@@ -647,8 +647,8 @@ kar ast_new(kind: adad, line: adad, col: adad) -> adad {
 
 
 
-kar nget(n: adad, off: adad) -> adad { chu memory.load8(n + off); }
-kar nset(n: adad, off: adad, v: adad) -> khali { memory.store8(n + off, v); }
+kar nget(n: adad, off: adad) -> adad { chu memory.load64(n + off); }
+kar nset(n: adad, off: adad, v: adad) -> khali { memory.store64(n + off, v); }
 
 /* ================================================================
  * TypeInfo helpers
@@ -708,7 +708,7 @@ kar _enum_cell() -> adad {
        must pass the cell pointer.  The public helpers below accept
        the cell explicitly. */
     ath c: adad = memory.malloc(16);
-    memory.store8(c,     0);   /* enum_tbl   = 0 */
+    memory.store64(c,     0);   /* enum_tbl   = 0 */
     memory.store8(c + 8, 0);   /* enum_count = 0 */
     chu c;
 }
@@ -723,8 +723,8 @@ kar enum_const_add(cell: adad, name: adad, val: adad) -> khali {
     /* check for duplicate */
     ath mut i: adad = 0;
     yeli i < memory.load8(cell + 8) {
-        ath entry: adad = memory.load8(cell) + i * ENUMCONST_SIZE;
-        ath ep:    adad = memory.load8(entry);
+        ath entry: adad = memory.load64(cell) + i * ENUMCONST_SIZE;
+        ath ep:    adad = memory.load64(entry);
         agar memory.strcmp(ep, name) == 0 {
             io.chhaap("parser: duplicate enum member '%s'\n", name as lafz);
             chu;
@@ -732,9 +732,9 @@ kar enum_const_add(cell: adad, name: adad, val: adad) -> khali {
         i += 1;
     }
     agar memory.load8(cell + 8) >= MAX_ENUM_CONSTS { chu; }
-    ath slot: adad = memory.load8(cell) + memory.load8(cell + 8) * ENUMCONST_SIZE;
-    memory.store8(slot,     str_dup(name));
-    memory.store8(slot + 8, val);
+    ath slot: adad = memory.load64(cell) + memory.load8(cell + 8) * ENUMCONST_SIZE;
+    memory.store64(slot,     str_dup(name));
+    memory.store64(slot + 8, val);
     ath _ec: adad = memory.load8(cell + 8);
     memory.store8(cell + 8, _ec + 1);
 }
@@ -742,10 +742,10 @@ kar enum_const_add(cell: adad, name: adad, val: adad) -> khali {
 kar enum_const_lookup(cell: adad, name: adad) -> adad {
     ath mut i: adad = 0;
     yeli i < memory.load8(cell + 8) {
-        ath entry: adad = memory.load8(cell) + i * ENUMCONST_SIZE;
-        ath ep:    adad = memory.load8(entry);
+        ath entry: adad = memory.load64(cell) + i * ENUMCONST_SIZE;
+        ath ep:    adad = memory.load64(entry);
         agar memory.strcmp(ep, name) == 0 {
-            chu memory.load8(entry + 8);
+            chu memory.load64(entry + 8);
         }
         i += 1;
     }
@@ -756,7 +756,7 @@ kar enum_const_reset(cell: adad) -> khali {
     /* free all name strings */
     ath mut i: adad = 0;
     yeli i < memory.load8(cell + 8) {
-        ath ep: adad = memory.load8(memory.load8(cell) + i * ENUMCONST_SIZE);
+        ath ep: adad = memory.load64(memory.load64(cell) + i * ENUMCONST_SIZE);
         agar ep != 0 { memory.free(ep); }
         i += 1;
     }
@@ -779,7 +779,7 @@ kar parser_init(toks: adad, count: adad) -> Parser {
     ath cell: adad = _enum_cell();
     ath _tbl: adad = memory.malloc(MAX_ENUM_CONSTS * ENUMCONST_SIZE);
     memory.memset(_tbl, 0, MAX_ENUM_CONSTS * ENUMCONST_SIZE);
-    memory.store8(cell, _tbl);
+    memory.store64(cell, _tbl);
     ath p: Parser = Parser {
         tokens: toks,
         tok_count: count,
@@ -796,7 +796,7 @@ kar parser_init_no_reset(toks: adad, count: adad) -> Parser {
     ath cell: adad = _enum_cell();
     ath _tbl: adad = memory.malloc(MAX_ENUM_CONSTS * ENUMCONST_SIZE);
     memory.memset(_tbl, 0, MAX_ENUM_CONSTS * ENUMCONST_SIZE);
-    memory.store8(cell, _tbl);
+    memory.store64(cell, _tbl);
     ath p: Parser = Parser {
         tokens: toks,
         tok_count: count,
@@ -905,7 +905,7 @@ kar parse_type_token_simple(&p: Parser) -> adad {
 }
 
 kar parse_type(&p: Parser, ti_out: adad) -> adad {
-    agar ti_out != 0 { memory.store8(ti_out, 0); }   /* *ti_out = NULL */
+    agar ti_out != 0 { memory.store64(ti_out, 0); }   /* *ti_out = NULL */
     ath t: adad = p_cur_type(&p);
 
     /* pointer *T */
@@ -919,15 +919,15 @@ kar parse_type(&p: Parser, ti_out: adad) -> adad {
     agar t == _TOK_LBRACK {
         p_advance(&p);
         ath ti: adad = ti_new();
-        memory.store8(ti + TI_KIND, TYPE_ARRAY_T);
+        memory.store64(ti + TI_KIND, TYPE_ARRAY_T);
         ath elem_ti: adad = 0;
         ath et: adad = parse_type(&p, &elem_ti);
-        memory.store8(ti + TI_ELEM_TYPE, et);
-        memory.store8(ti + TI_ELEM_TI,   elem_ti);
+        memory.store64(ti + TI_ELEM_TYPE, et);
+        memory.store64(ti + TI_ELEM_TI,   elem_ti);
         agar p_match(&p, _TOK_RBRACK) {
             p_advance(&p);
-            memory.store8(ti + TI_ARRAY_LEN, -1);
-            memory.store8(ti + TI_IS_DYN,     1);
+            memory.store64(ti + TI_ARRAY_LEN, -1);
+            memory.store64(ti + TI_IS_DYN,     1);
         } nate agar p_match(&p, _TOK_SEMI) {
             p_advance(&p);
             ath len_vp: adad = p_cur_val(&p);
@@ -939,20 +939,20 @@ kar parse_type(&p: Parser, ti_out: adad) -> adad {
             }
             _ = p_expect(&p, _TOK_INTEGER);
             _ = p_expect(&p, _TOK_RBRACK);
-            memory.store8(ti + TI_ARRAY_LEN, len_val);
-            memory.store8(ti + TI_IS_DYN,    0);
+            memory.store64(ti + TI_ARRAY_LEN, len_val);
+            memory.store64(ti + TI_IS_DYN,    0);
         } nate {
             io.chhaap("parser: expected ']' or '; N' in array type at line %d\n", p_cur_line(&p));
-            memory.store8(ti + TI_ARRAY_LEN, -1);
+            memory.store64(ti + TI_ARRAY_LEN, -1);
         }
         /* optional ? */
         agar p_match(&p, _TOK_QUESTION) {
             p_advance(&p);
-            memory.store8(ti + TI_KIND, TYPE_OPT_ARRAY);
-            agar ti_out != 0 { memory.store8(ti_out, ti); }
+            memory.store64(ti + TI_KIND, TYPE_OPT_ARRAY);
+            agar ti_out != 0 { memory.store64(ti_out, ti); }
             chu TYPE_OPT_ARRAY;
         }
-        agar ti_out != 0 { memory.store8(ti_out, ti); }
+        agar ti_out != 0 { memory.store64(ti_out, ti); }
         chu TYPE_ARRAY_T;
     }
 
@@ -960,22 +960,22 @@ kar parse_type(&p: Parser, ti_out: adad) -> adad {
     agar t == _TOK_LPAREN {
         p_advance(&p);
         ath ti: adad = ti_new();
-        memory.store8(ti + TI_KIND, TYPE_TUPLE_T);
+        memory.store64(ti + TI_KIND, TYPE_TUPLE_T);
         ath tup_types: adad = memory.malloc(32 * 8);
         ath mut tc: adad = 0;
         ath vt0: adad = parse_type(&p, 0);
-        memory.store8(tup_types + tc * 8, vt0);
+        memory.store64(tup_types + tc * 8, vt0);
         tc += 1;
         yeli p_match(&p, _TOK_COMMA) {
             p_advance(&p);
             ath vtn: adad = parse_type(&p, 0);
-            memory.store8(tup_types + tc * 8, vtn);
+            memory.store64(tup_types + tc * 8, vtn);
             tc += 1;
         }
         _ = p_expect(&p, _TOK_RPAREN);
-        memory.store8(ti + TI_TUPLE_TYPES, tup_types);
-        memory.store8(ti + TI_TUPLE_CNT,   tc);
-        agar ti_out != 0 { memory.store8(ti_out, ti); }
+        memory.store64(ti + TI_TUPLE_TYPES, tup_types);
+        memory.store64(ti + TI_TUPLE_CNT,   tc);
+        agar ti_out != 0 { memory.store64(ti_out, ti); }
         chu TYPE_TUPLE_T;
     }
 
@@ -983,18 +983,18 @@ kar parse_type(&p: Parser, ti_out: adad) -> adad {
     agar t == _TOK_KAR {
         p_advance(&p);
         ath ti: adad = ti_new();
-        memory.store8(ti + TI_KIND, TYPE_FUNCPTR_T);
+        memory.store64(ti + TI_KIND, TYPE_FUNCPTR_T);
         ath fp_params: adad = memory.malloc(8 * 8);
         ath mut fp_n: adad = 0;
         _ = p_expect(&p, _TOK_LPAREN);
         agar na p_match(&p, _TOK_RPAREN) {
             ath fpt: adad = parse_type(&p, 0);
-            memory.store8(fp_params + fp_n * 8, fpt);
+            memory.store64(fp_params + fp_n * 8, fpt);
             fp_n += 1;
             yeli p_match(&p, _TOK_COMMA) wa fp_n < 8 {
                 p_advance(&p);
                 ath fptn: adad = parse_type(&p, 0);
-                memory.store8(fp_params + fp_n * 8, fptn);
+                memory.store64(fp_params + fp_n * 8, fptn);
                 fp_n += 1;
             }
         }
@@ -1004,10 +1004,10 @@ kar parse_type(&p: Parser, ti_out: adad) -> adad {
             p_advance(&p);
             fp_ret = parse_type(&p, 0);
         }
-        memory.store8(ti + TI_FP_PARAMS,  fp_params);
-        memory.store8(ti + TI_FP_NPARAMS, fp_n);
-        memory.store8(ti + TI_FP_RET,     fp_ret);
-        agar ti_out != 0 { memory.store8(ti_out, ti); }
+        memory.store64(ti + TI_FP_PARAMS,  fp_params);
+        memory.store64(ti + TI_FP_NPARAMS, fp_n);
+        memory.store64(ti + TI_FP_RET,     fp_ret);
+        agar ti_out != 0 { memory.store64(ti_out, ti); }
         chu TYPE_FUNCPTR_T;
     }
 
@@ -1025,18 +1025,18 @@ kar parse_type(&p: Parser, ti_out: adad) -> adad {
         }
         /* generic type param name or struct name */
         ath ti: adad = ti_new();
-        memory.store8(ti + TI_KIND, TYPE_STRUCT_T);
+        memory.store64(ti + TI_KIND, TYPE_STRUCT_T);
         ath sname_dup: adad = str_dup(vp);
-        memory.store8(ti + TI_SNAME, sname_dup);
+        memory.store64(ti + TI_SNAME, sname_dup);
         p_advance(&p);
         /* optional? */
         agar p_match(&p, _TOK_QUESTION) {
             p_advance(&p);
-            memory.store8(ti + TI_KIND, TYPE_OPT_STRUCT);
-            agar ti_out != 0 { memory.store8(ti_out, ti); }
+            memory.store64(ti + TI_KIND, TYPE_OPT_STRUCT);
+            agar ti_out != 0 { memory.store64(ti_out, ti); }
             chu TYPE_OPT_STRUCT;
         }
-        agar ti_out != 0 { memory.store8(ti_out, ti); }
+        agar ti_out != 0 { memory.store64(ti_out, ti); }
         chu TYPE_STRUCT_T;
     }
 
@@ -1201,7 +1201,6 @@ kar parse_statement(&p: Parser) -> adad {
     agar t == _TOK_AGAR {
         p_advance(&p);
         ath cond: adad = parse_expr_no_struct(&p);
-        _ = p_expect(&p, _TOK_LBRACE);
         ath mut tc: adad = 0;
         ath tbody: adad = parse_block(&p, &tc);
         ath mut ec: adad = 0;
@@ -1212,10 +1211,9 @@ kar parse_statement(&p: Parser) -> adad {
                 /* else if — wrap in a single-stmt else body */
                 ath ei_stmt: adad = parse_statement(&p);
                 ebody = memory.malloc(8);
-                memory.store8(ebody, ei_stmt);
+                memory.store64(ebody, ei_stmt);
                 ec = 1;
             } nate {
-                _ = p_expect(&p, _TOK_LBRACE);
                 ebody = parse_block(&p, &ec);
             }
         }
@@ -1232,7 +1230,6 @@ kar parse_statement(&p: Parser) -> adad {
     agar t == _TOK_YELI {
         p_advance(&p);
         ath cond: adad = parse_expr_no_struct(&p);
-        _ = p_expect(&p, _TOK_LBRACE);
         ath mut wc: adad = 0;
         ath wbody: adad = parse_block(&p, &wc);
         ath n: adad = ast_new(AST_WHILE, line, col);
@@ -1257,7 +1254,6 @@ kar parse_statement(&p: Parser) -> adad {
             _ = p_expect(&p, _TOK_SEMI);
             agar na p_match(&p, _TOK_RPAREN) { fpost = parse_for_header_stmt(&p); }
             _ = p_expect(&p, _TOK_RPAREN);
-            _ = p_expect(&p, _TOK_LBRACE);
             ath mut fbc: adad = 0;
             ath fbody: adad = parse_block(&p, &fbc);
             ath n: adad = ast_new(AST_FOR, line, col);
@@ -1283,7 +1279,6 @@ kar parse_statement(&p: Parser) -> adad {
         }
         _ = p_expect(&p, _TOK_IN);
         ath fi_iter: adad = parse_for_iterable(&p);
-        _ = p_expect(&p, _TOK_LBRACE);
         ath mut fi_bc: adad = 0;
         ath fi_body: adad = parse_block(&p, &fi_bc);
         ath n: adad = ast_new(AST_FOR_IN, line, col);
@@ -1337,7 +1332,6 @@ kar parse_statement(&p: Parser) -> adad {
     /* koshish / try { } ratt / catch (e) { } */
     agar t == _TOK_TRY {
         p_advance(&p);
-        _ = p_expect(&p, _TOK_LBRACE);
         ath mut try_bc: adad = 0;
         ath try_body: adad = parse_block(&p, &try_bc);
         _ = p_expect(&p, _TOK_CATCH);
@@ -1345,7 +1339,6 @@ kar parse_statement(&p: Parser) -> adad {
         ath evar: adad = str_dup(p_cur_val(&p));
         _ = p_expect(&p, TOK_IDENTIFIER);
         _ = p_expect(&p, _TOK_RPAREN);
-        _ = p_expect(&p, _TOK_LBRACE);
         ath mut catch_bc: adad = 0;
         ath catch_body: adad = parse_block(&p, &catch_bc);
         ath n: adad = ast_new(AST_TRY_CATCH, line, col);
@@ -1374,7 +1367,7 @@ kar parse_statement(&p: Parser) -> adad {
     /* Identifier-based statements: assignment, compound assign, append, field assign */
     agar t == TOK_IDENTIFIER {
         ath saved2: adad = p.pos;
-        ath hname3: adad = str_dup(p_cur_val(&p));
+        ath mut hname3: adad = str_dup(p_cur_val(&p));
         p_advance(&p);
 
         /* arr.append(val); */
@@ -1458,10 +1451,10 @@ kar parse_statement(&p: Parser) -> adad {
                 }
                 memory.free(chain_buf);
                 p.pos = saved2;
-                memory.free(hname3);
+                agar hname3 != 0 { memory.free(hname3); hname3 = 0; }
             }
             p.pos = saved2;
-            memory.free(hname3);
+            agar hname3 != 0 { memory.free(hname3); hname3 = 0; }
         } nate agar p_match(&p, _TOK_LBRACK) {
             /* arr[i] = val  or  arr[i][j] = val */
             p_advance(&p);
@@ -1485,7 +1478,7 @@ kar parse_statement(&p: Parser) -> adad {
                 chu n;
             }
             p.pos = saved2;
-            memory.free(hname3);
+            agar hname3 != 0 { memory.free(hname3); hname3 = 0; }
         } nate {
             /* compound assign: name op= expr */
             ath mut comp2: adad = -1;
@@ -1522,7 +1515,7 @@ kar parse_statement(&p: Parser) -> adad {
             }
             /* nothing matched — backtrack */
             p.pos = saved2;
-            memory.free(hname3);
+            agar hname3 != 0 { memory.free(hname3); hname3 = 0; }
         }
     }
 
@@ -1614,10 +1607,10 @@ kar parse_param(&p: Parser) -> adad {
     ath pt2: adad = parse_type(&p, &pti2);
     agar is_ref2 wa pti2 == 0 {
         pti2 = ti_new();
-        memory.store8(pti2 + TI_KIND, pt2);
+        memory.store64(pti2 + TI_KIND, pt2);
     }
     agar pti2 != 0 wa is_ref2 {
-        memory.store8(pti2 + TI_IS_REF, 1);
+        memory.store64(pti2 + TI_IS_REF, 1);
     }
     ath pn2: adad = ast_new(AST_IDENTIFIER, line, col);
     nset(pn2, N_NAME,       pname2);
@@ -1647,7 +1640,7 @@ kar parse_function(&p: Parser) -> adad {
             ath gname: adad = str_dup(p_cur_val(&p));
             _ = p_expect(&p, TOK_IDENTIFIER);
             agar gen_count < 8 {
-                memory.store8(gen_params + gen_count * 8, gname);
+                memory.store64(gen_params + gen_count * 8, gname);
                 gen_count += 1;
             }
             agar p_match(&p, _TOK_COMMA) { p_advance(&p); }
@@ -1667,10 +1660,10 @@ kar parse_function(&p: Parser) -> adad {
 
     agar na p_match(&p, _TOK_RPAREN) {
         ath param0: adad = parse_param(&p);
-        memory.store8(pbuf,    param0);
-        memory.store8(ptbuf,   nget(param0, N_VALUE_TYPE));
-        memory.store8(ptibuf,  nget(param0, N_TYPEINFO));
-        memory.store8(prefbuf, nget(param0, N_IS_REF));
+        memory.store64(pbuf,    param0);
+        memory.store64(ptbuf,   nget(param0, N_VALUE_TYPE));
+        memory.store64(ptibuf,  nget(param0, N_TYPEINFO));
+        memory.store64(prefbuf, nget(param0, N_IS_REF));
         pcount = 1;
         yeli p_match(&p, _TOK_COMMA) {
             p_advance(&p);
@@ -1689,10 +1682,10 @@ kar parse_function(&p: Parser) -> adad {
                 pcap3 *= 2;
                 pbuf = npb; ptbuf = nptb; ptibuf = nptib; prefbuf = nprb;
             }
-            memory.store8(pbuf   + pcount * 8, paramn);
-            memory.store8(ptbuf  + pcount * 8, nget(paramn, N_VALUE_TYPE));
-            memory.store8(ptibuf + pcount * 8, nget(paramn, N_TYPEINFO));
-            memory.store8(prefbuf + pcount * 8, nget(paramn, N_IS_REF));
+            memory.store64(pbuf   + pcount * 8, paramn);
+            memory.store64(ptbuf  + pcount * 8, nget(paramn, N_VALUE_TYPE));
+            memory.store64(ptibuf + pcount * 8, nget(paramn, N_TYPEINFO));
+            memory.store64(prefbuf + pcount * 8, nget(paramn, N_IS_REF));
             pcount += 1;
         }
     }
@@ -1700,7 +1693,6 @@ kar parse_function(&p: Parser) -> adad {
     _ = p_expect(&p, _TOK_ARROW);
     ath mut rti:  adad = 0;
     ath ret_type: adad = parse_type(&p, &rti);
-    _ = p_expect(&p, _TOK_LBRACE);
     ath mut fbc2: adad = 0;
     ath fbody2: adad = parse_block(&p, &fbc2);
 
@@ -1741,7 +1733,7 @@ kar parse_struct_def(&p: Parser, is_union: adad) -> adad {
             ath gn2: adad = str_dup(p_cur_val(&p));
             _ = p_expect(&p, TOK_IDENTIFIER);
             agar gen_cnt2 < 8 {
-                memory.store8(gen_buf + gen_cnt2 * 8, gn2);
+                memory.store64(gen_buf + gen_cnt2 * 8, gn2);
                 gen_cnt2 += 1;
             }
             agar p_match(&p, _TOK_COMMA) { p_advance(&p); }
@@ -1774,9 +1766,9 @@ kar parse_struct_def(&p: Parser, is_union: adad) -> adad {
             sfcap *= 2;
             sf_names = nfn; sf_types = nft; sf_ti = nfti;
         }
-        memory.store8(sf_names + sfcount * 8, fn4);
-        memory.store8(sf_types + sfcount * 8, ftype3);
-        memory.store8(sf_ti    + sfcount * 8, fti3);
+        memory.store64(sf_names + sfcount * 8, fn4);
+        memory.store64(sf_types + sfcount * 8, ftype3);
+        memory.store64(sf_ti    + sfcount * 8, fti3);
         sfcount += 1;
         agar p_match(&p, _TOK_COMMA) ya p_match(&p, _TOK_SEMI) { p_advance(&p); }
     }
@@ -1852,13 +1844,13 @@ kar parse_import(&p: Parser) -> adad {
                 ath fn_dup4: adad = str_dup(p_cur_val(&p));
                 _ = p_expect(&p, TOK_IDENTIFIER);
                 agar fn_cnt < 8 {
-                    memory.store8(fn_buf + fn_cnt * 8, fn_dup4);
+                    memory.store64(fn_buf + fn_cnt * 8, fn_dup4);
                     fn_cnt += 1;
                 }
                 agar p_match(&p, _TOK_COMMA) { p_advance(&p); }
             }
             _ = p_expect(&p, _TOK_RBRACE);
-            nset(n, N_FUNC_NAME, memory.load8(fn_buf));   /* first name for compat */
+            nset(n, N_FUNC_NAME, memory.load64(fn_buf));   /* first name for compat */
             nset(n, N_FIELD_NAME, fn_buf);   /* reuse as func_names array */
             nset(n, N_FN_COUNT, fn_cnt);
             nset(n, N_IS_SEL, 1);
@@ -1914,18 +1906,18 @@ kar parse_amal(&p: Parser, prog: adad) -> khali {
         ath pm_ref: adad = nget(fn5, N_PARAM_REF);
         ath mut pi2: adad = 0;
         yeli pi2 < pm_cnt {
-            ath pm_n: adad = memory.load8(pm_buf + pi2 * 8);
+            ath pm_n: adad = memory.load64(pm_buf + pi2 * 8);
             ath pnvp: adad = nget(pm_n, N_NAME);
             agar memory.strcmp(pnvp, "self") == 0 {
                 nset(pm_n, N_VALUE_TYPE, TYPE_STRUCT_T);
-                memory.store8(nget(fn5, N_PARAM_TYPES) + pi2 * 8, TYPE_STRUCT_T);
+                memory.store64(nget(fn5, N_PARAM_TYPES) + pi2 * 8, TYPE_STRUCT_T);
                 ath self_ti: adad = ti_new();
-                memory.store8(self_ti + TI_KIND, TYPE_STRUCT_T);
+                memory.store64(self_ti + TI_KIND, TYPE_STRUCT_T);
                 ath self_sn: adad = str_dup(sname3);
-                memory.store8(self_ti + TI_SNAME, self_sn);
-                memory.store8(self_ti + TI_BY_REF, 1);
-                memory.store8(pm_ti   + pi2 * 8, self_ti);
-                memory.store8(pm_ref  + pi2 * 8, 1);
+                memory.store64(self_ti + TI_SNAME, self_sn);
+                memory.store64(self_ti + TI_BY_REF, 1);
+                memory.store64(pm_ti   + pi2 * 8, self_ti);
+                memory.store64(pm_ref  + pi2 * 8, 1);
                 nset(pm_n, N_IS_REF, 1);
                 phutraw;
             }
@@ -1936,7 +1928,7 @@ kar parse_amal(&p: Parser, prog: adad) -> khali {
         ath fn_cnt2: adad = prog_fn_cnt + 1;
         ath fn_arr2: adad = memory.malloc(fn_cnt2 * 8);
         memory.memcpy(fn_arr2, prog_fns, prog_fn_cnt * 8);
-        memory.store8(fn_arr2 + prog_fn_cnt * 8, fn5);
+        memory.store64(fn_arr2 + prog_fn_cnt * 8, fn5);
         memory.free(prog_fns);
         prog_fns = fn_arr2;
         prog_fn_cnt = fn_cnt2;
@@ -1961,7 +1953,7 @@ kar prog_add_import(prog: adad, imp: adad) -> khali {
     ath new_buf: adad = memory.malloc((cnt + 1) * 8);
     agar cnt > 0 { memory.memcpy(new_buf, buf, cnt * 8); }
     agar buf != 0 { memory.free(buf); }
-    memory.store8(new_buf + cnt * 8, imp);
+    memory.store64(new_buf + cnt * 8, imp);
     nset(prog, N_ARGS, new_buf);
     nset(prog, N_ARG_COUNT, cnt + 1);
 }
@@ -1972,7 +1964,7 @@ kar prog_add_struct(prog: adad, sd: adad) -> khali {
     ath new_buf: adad = memory.malloc((cnt + 1) * 8);
     agar cnt > 0 { memory.memcpy(new_buf, buf, cnt * 8); }
     agar buf != 0 { memory.free(buf); }
-    memory.store8(new_buf + cnt * 8, sd);
+    memory.store64(new_buf + cnt * 8, sd);
     nset(prog, N_FNAMES, new_buf);
     nset(prog, N_FCOUNT, cnt + 1);
 }
@@ -1983,7 +1975,7 @@ kar prog_add_function(prog: adad, fn6: adad) -> khali {
     ath new_buf: adad = memory.malloc((cnt + 1) * 8);
     agar cnt > 0 { memory.memcpy(new_buf, buf, cnt * 8); }
     agar buf != 0 { memory.free(buf); }
-    memory.store8(new_buf + cnt * 8, fn6);
+    memory.store64(new_buf + cnt * 8, fn6);
     nset(prog, N_PARAMS, new_buf);
     nset(prog, N_PARAM_COUNT, cnt + 1);
 }
@@ -2072,12 +2064,12 @@ kar parse_block(&p: Parser, count_out: adad) -> adad {
                 cap *= 2;
                 buf = nb;
             }
-            memory.store8(buf + count * 8, stmt);
+            memory.store64(buf + count * 8, stmt);
             count += 1;
         }
     }
     _ = p_expect(&p, _TOK_RBRACE);
-    memory.store8(count_out, count);
+    memory.store64(count_out, count);
     chu buf;
 }
 
@@ -2090,7 +2082,7 @@ kar parse_arg_list(&p: Parser, count_out: adad) -> adad {
     ath mut buf: adad = memory.malloc(cap * 8);
     agar na p_match(&p, _TOK_RPAREN) {
         ath arg: adad = parse_expression(&p);
-        memory.store8(buf, arg);
+        memory.store64(buf, arg);
         count = 1;
         yeli p_match(&p, _TOK_COMMA) wa count < 32 {
             p_advance(&p);
@@ -2102,12 +2094,12 @@ kar parse_arg_list(&p: Parser, count_out: adad) -> adad {
                 cap *= 2;
                 buf = nb;
             }
-            memory.store8(buf + count * 8, argn);
+            memory.store64(buf + count * 8, argn);
             count += 1;
         }
     }
     _ = p_expect(&p, _TOK_RPAREN);
-    memory.store8(count_out, count);
+    memory.store64(count_out, count);
     chu buf;
 }
 
@@ -2241,7 +2233,7 @@ kar parse_primary(&p: Parser) -> adad {
         ath mut buf: adad = memory.malloc(cap * 8);
         agar na p_match(&p, _TOK_RBRACK) {
             ath elem: adad = parse_expression(&p);
-            memory.store8(buf, elem);
+            memory.store64(buf, elem);
             count = 1;
             yeli p_match(&p, _TOK_COMMA) {
                 p_advance(&p);
@@ -2254,7 +2246,7 @@ kar parse_primary(&p: Parser) -> adad {
                     cap *= 2;
                     buf = nb;
                 }
-                memory.store8(buf + count * 8, ne);
+                memory.store64(buf + count * 8, ne);
                 count += 1;
             }
         }
@@ -2274,7 +2266,7 @@ kar parse_primary(&p: Parser) -> adad {
             ath mut cap:   adad = 8;
             ath mut count: adad = 1;
             ath mut buf: adad = memory.malloc(cap * 8);
-            memory.store8(buf, first);
+            memory.store64(buf, first);
             yeli p_match(&p, _TOK_COMMA) {
                 p_advance(&p);
                 ath ne: adad = parse_expression(&p);
@@ -2285,7 +2277,7 @@ kar parse_primary(&p: Parser) -> adad {
                     cap *= 2;
                     buf = nb;
                 }
-                memory.store8(buf + count * 8, ne);
+                memory.store64(buf + count * 8, ne);
                 count += 1;
             }
             _ = p_expect(&p, _TOK_RPAREN);
@@ -2339,8 +2331,8 @@ kar parse_primary(&p: Parser) -> adad {
                     fnames = nb;
                     fvals  = nv;
                 }
-                memory.store8(fnames + fcount * 8, fn_dup);
-                memory.store8(fvals  + fcount * 8, fv);
+                memory.store64(fnames + fcount * 8, fn_dup);
+                memory.store64(fvals  + fcount * 8, fv);
                 fcount += 1;
                 agar p_match(&p, _TOK_COMMA) ya p_match(&p, _TOK_SEMI) { p_advance(&p); }
                 nate { phutraw; }
@@ -2469,7 +2461,7 @@ kar parse_postfix(&p: Parser, base: adad, line: adad, col: adad) -> adad {
                         ath abuf3: adad = parse_arg_list(&p, &argc3);
                         /* prepend node as args[0] */
                         ath new_args: adad = memory.malloc((argc3 + 1) * 8);
-                        memory.store8(new_args, node);
+                        memory.store64(new_args, node);
                         agar argc3 > 0 { memory.memcpy(new_args + 8, abuf3, argc3 * 8); }
                         memory.free(abuf3);
                         nset(cn2, N_ARGS, new_args);
@@ -2615,10 +2607,153 @@ kar make_binop(left: adad, right: adad, op: adad, line: adad, col: adad) -> adad
 
 /* multiplicative * / % */
 kar parse_mul(&p: Parser) -> adad {
-    chu parse_cast(&p);
+    chu parse_mul2(&p);
 }
 
 /* additive */
 kar parse_add(&p: Parser) -> adad {
-    chu parse_mul(&p);
+    chu parse_coalesce2(&p);
+}
+
+/* ================================================================
+ * Complete binary operator precedence tower
+ * ================================================================ */
+
+kar parse_mul2(&p: Parser) -> adad {
+    ath line: adad = p_cur_line(&p);
+    ath col:  adad = p_cur_col(&p);
+    ath mut left: adad = parse_cast(&p);
+    yeli p_match(&p, _TOK_STAR) ya p_match(&p, _TOK_SLASH) ya p_match(&p, _TOK_PCT) {
+        ath op: adad = p_cur_type(&p);
+        p_advance(&p);
+        ath right: adad = parse_cast(&p);
+        ath mut binop: adad = OP_MUL;
+        agar op == _TOK_SLASH { binop = OP_DIV; }
+        nate agar op == _TOK_PCT { binop = OP_MOD; }
+        left = make_binop(left, right, binop, line, col);
+    }
+    chu left;
+}
+
+kar parse_add2(&p: Parser) -> adad {
+    ath line: adad = p_cur_line(&p);
+    ath col:  adad = p_cur_col(&p);
+    ath mut left: adad = parse_mul2(&p);
+    yeli p_match(&p, _TOK_PLUS) ya p_match(&p, _TOK_MINUS) {
+        ath op: adad = p_cur_type(&p);
+        p_advance(&p);
+        ath right: adad = parse_mul2(&p);
+        ath mut binop: adad = OP_ADD;
+        agar op == _TOK_MINUS { binop = OP_SUB; }
+        left = make_binop(left, right, binop, line, col);
+    }
+    chu left;
+}
+
+kar parse_shift2(&p: Parser) -> adad {
+    ath line: adad = p_cur_line(&p);
+    ath col:  adad = p_cur_col(&p);
+    ath mut left: adad = parse_add2(&p);
+    yeli p_match(&p, _TOK_SHL) ya p_match(&p, _TOK_SHR) {
+        ath op: adad = p_cur_type(&p);
+        p_advance(&p);
+        ath right: adad = parse_add2(&p);
+        ath mut binop: adad = OP_SHL;
+        agar op == _TOK_SHR { binop = OP_SHR; }
+        left = make_binop(left, right, binop, line, col);
+    }
+    chu left;
+}
+
+kar parse_cmp2(&p: Parser) -> adad {
+    ath line: adad = p_cur_line(&p);
+    ath col:  adad = p_cur_col(&p);
+    ath mut left: adad = parse_shift2(&p);
+    yeli p_match(&p, _TOK_LT) ya p_match(&p, _TOK_LE) ya
+        p_match(&p, _TOK_GT) ya p_match(&p, _TOK_GE) ya
+        p_match(&p, _TOK_EQ) ya p_match(&p, _TOK_NE) {
+        ath op: adad = p_cur_type(&p);
+        p_advance(&p);
+        ath right: adad = parse_shift2(&p);
+        ath mut binop: adad = OP_LT;
+        agar op == _TOK_LE { binop = OP_LE; }
+        nate agar op == _TOK_GT { binop = OP_GT; }
+        nate agar op == _TOK_GE { binop = OP_GE; }
+        nate agar op == _TOK_EQ { binop = OP_EQ; }
+        nate agar op == _TOK_NE { binop = OP_NE; }
+        left = make_binop(left, right, binop, line, col);
+    }
+    chu left;
+}
+
+kar parse_bitand2(&p: Parser) -> adad {
+    ath line: adad = p_cur_line(&p);
+    ath col:  adad = p_cur_col(&p);
+    ath mut left: adad = parse_cmp2(&p);
+    yeli p_match(&p, _TOK_AMP) {
+        p_advance(&p);
+        ath right: adad = parse_cmp2(&p);
+        left = make_binop(left, right, OP_BAND, line, col);
+    }
+    chu left;
+}
+
+kar parse_bitxor2(&p: Parser) -> adad {
+    ath line: adad = p_cur_line(&p);
+    ath col:  adad = p_cur_col(&p);
+    ath mut left: adad = parse_bitand2(&p);
+    yeli p_match(&p, _TOK_CARET) {
+        p_advance(&p);
+        ath right: adad = parse_bitand2(&p);
+        left = make_binop(left, right, OP_BXOR, line, col);
+    }
+    chu left;
+}
+
+kar parse_bitor2(&p: Parser) -> adad {
+    ath line: adad = p_cur_line(&p);
+    ath col:  adad = p_cur_col(&p);
+    ath mut left: adad = parse_bitxor2(&p);
+    yeli p_match(&p, _TOK_PIPE) {
+        p_advance(&p);
+        ath right: adad = parse_bitxor2(&p);
+        left = make_binop(left, right, OP_BOR, line, col);
+    }
+    chu left;
+}
+
+kar parse_logand2(&p: Parser) -> adad {
+    ath line: adad = p_cur_line(&p);
+    ath col:  adad = p_cur_col(&p);
+    ath mut left: adad = parse_bitor2(&p);
+    yeli p_match(&p, _TOK_DAMP) {
+        p_advance(&p);
+        ath right: adad = parse_bitor2(&p);
+        left = make_binop(left, right, OP_AND, line, col);
+    }
+    chu left;
+}
+
+kar parse_logor2(&p: Parser) -> adad {
+    ath line: adad = p_cur_line(&p);
+    ath col:  adad = p_cur_col(&p);
+    ath mut left: adad = parse_logand2(&p);
+    yeli p_match(&p, _TOK_DPIPE) {
+        p_advance(&p);
+        ath right: adad = parse_logand2(&p);
+        left = make_binop(left, right, OP_OR, line, col);
+    }
+    chu left;
+}
+
+kar parse_coalesce2(&p: Parser) -> adad {
+    ath line: adad = p_cur_line(&p);
+    ath col:  adad = p_cur_col(&p);
+    ath mut left: adad = parse_logor2(&p);
+    yeli p_match(&p, _TOK_DQUESTION) {
+        p_advance(&p);
+        ath right: adad = parse_logor2(&p);
+        left = make_binop(left, right, OP_COALESCE, line, col);
+    }
+    chu left;
 }

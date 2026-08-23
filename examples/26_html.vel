@@ -1,0 +1,112 @@
+anaw io;
+anaw memory;
+anaw html;
+anaw system;
+
+kar print_tree(node: adad, depth: adad) -> khali {
+    agar node == 0 { chu 0; }
+
+    ath mut i: adad = 0;
+    yeli i < depth { io.chhaap("  "); i = i + 1; }
+
+    ath typ: adad = html.type(node);
+
+    agar typ == 1 {   # element
+        ath tg: lafz = html.tag(node);
+        io.chhaap("<%s", tg);
+        ath id_val: lafz = html.attr(node, "id");
+        agar id_val != 0 { io.chhaap(" id=\"%s\"", id_val); }
+        ath cls: lafz = html.attr(node, "class");
+        agar cls != 0 { io.chhaap(" class=\"%s\"", cls); }
+        io.chhaap(">\n");
+    }
+    agar typ == 2 {   # text
+        ath tx: lafz = html.text(node);
+        agar tx != 0 { io.chhaap("text: \"%s\"\n", tx); }
+    }
+    agar typ == 4 {   # comment
+        io.chhaap("<!-- ... -->\n");
+    }
+
+    ath mut child: adad = html.first_child(node);
+    yeli child != 0 {
+        print_tree(child, depth + 1);
+        child = html.next_sib(child);
+    }
+}
+
+kar main() -> adad {
+    io.chhaap("=== HTML parser test ===\n\n");
+    ath args: [lafz] = system.argv();
+    ath mut src: lafz? = null;
+    agar len(args) < 2 {
+        src = "<html><head><title>Salam</title></head><body id=\"main\"><h1 class=\"title\">Salam Duniya!</h1><p>This is <b>Velocity</b>.</p><ul><li>item 1</li><li>item 2</li></ul><!-- comment --><img src=\"logo.png\" alt=\"logo\"/></body></html>";
+    }nate{
+        ath file = args[1];
+        src = io.file_read(file);
+    }
+    #io.chhaap("input: %s\n\n", src);
+
+    ath doc: adad = html.parse(src);
+
+    io.chhaap("--- DOM tree ---\n");
+    print_tree(doc, 2);
+
+    io.chhaap("\n--- queries ---\n");
+
+    ath body: adad = html.find(doc, "body");
+    agar body != 0 {
+        ath bid: lafz = html.attr(body, "id");
+        io.chhaap("body id: %s\n", bid);
+        io.chhaap("body children: %d\n", html.child_count(body));
+    }
+
+    ath h1: adad = html.find(doc, "h1");
+    agar h1 != 0 {
+        ath cls: lafz = html.attr(h1, "class");
+        io.chhaap("h1 class: %s\n", cls);
+        ath mut tbuf: adad = memory.malloc(256);
+        ath tlen: adad = html.inner_text(h1, tbuf, 255);
+        io.chhaap("h1 text: %s (%d bytes)\n", tbuf, tlen);
+        memory.free(tbuf);
+    }
+
+    ath title: adad = html.find(doc, "title");
+    agar title != 0 {
+        ath mut tbuf: adad = memory.malloc(64);
+        html.inner_text(title, tbuf, 63);
+        io.chhaap("title: %s\n", tbuf);
+        memory.free(tbuf);
+    }
+
+    ath img: adad = html.find(doc, "img");
+    agar img != 0 {
+        io.chhaap("img src: %s\n", html.attr(img, "src"));
+        io.chhaap("img alt: %s\n", html.attr(img, "alt"));
+    }
+
+    # find all <li> elements
+    ath arr: adad = memory.malloc(8 * 16);
+    ath count: adad = html.find_all(doc, "li", arr, 16);
+    io.chhaap("li count: %d\n", count);
+    ath mut j: adad = 0;
+    yeli j < count {
+        ath li: adad = memory.load64(arr + j * 8);
+        ath mut lbuf: adad = memory.malloc(64);
+        html.inner_text(li, lbuf, 63);
+        io.chhaap("  li[%d]: %s\n", j, lbuf);
+        memory.free(lbuf);
+        j += 1;
+    }
+    memory.free(arr);
+
+    # find by id
+    ath by_id: adad = html.find_by_id(doc, "main");
+    agar by_id != 0 {
+        io.chhaap("find_by_id('main'): <%s>\n", html.tag(by_id));
+    }
+
+    html.free(doc);
+    io.chhaap("\n=== done ===\n");
+    chu 0;
+}

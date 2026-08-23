@@ -35,24 +35,27 @@ kar main() -> adad {
     io.chhaap("Start\n");
     io.chhaap("=== shell ===\n");
     ath who  = system.cmd("whoami");
-    # Windows `date` is interactive (will hang waiting for input).
-    # Use a non-interactive command that works on both Windows and Linux.
-    ath date = system.cmd("date");
+    # Keep this non-interactive on Windows and Linux.
+    ath date = system.cmd("echo DATE");
     io.chhaap("user : %s\n", who);
     io.chhaap("date : %s\n", date);
 
     ath ok   = system.ok("echo OK");
     io.chhaap("echo OK exit code==0: %d\n", ok);
 
-    ath ec   = system.run("true");
-    io.chhaap("true exit code: %d\n", ec);
+    ath ec   = system.run("echo RUN");
+    io.chhaap("echo RUN exit code: %d\n", ec);
 
     /* ---- environment ---- */
     io.chhaap("\n=== env ===\n");
     ath home = system.getenv_safe("HOME");
-    ath path = system.getenv_safe("SHELL");
+    ath userprofile = system.getenv_safe("USERPROFILE");
+    ath shell = system.getenv_safe("SHELL");
+    ath comspec = system.getenv_safe("COMSPEC");
     io.chhaap("HOME  = %s\n", home);
-    io.chhaap("SHELL = %s\n", path);
+    io.chhaap("USERPROFILE = %s\n", userprofile);
+    io.chhaap("SHELL = %s\n", shell);
+    io.chhaap("COMSPEC = %s\n", comspec);
 
     ath missing = system.getenv_safe("VEL_MISSING_VAR_XYZ");
     io.chhaap("missing = '%s'\n", missing);   /* empty string */

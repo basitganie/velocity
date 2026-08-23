@@ -1,0 +1,24 @@
+// stdlib/sqlite3.vel
+anaw sqlite3;
+
+saabit SQLITE_OK = 0;
+
+// High level API
+
+kar open(path: lafz) -> adad {
+    ath mut db: adad = 0;
+    ath rc = sqlite3_open(path, db);
+    agar rc!= 0 {
+        chu 0;
+    }
+    chu db;
+}
+
+kar close(db: adad) -> adad {
+    chu sqlite3_close(db);
+}
+
+kar exec(db: adad, sql: lafz) -> adad {
+    ath mut err: adad = 0;
+    chu sqlite3_exec(db, sql, 0, 0, err);
+}

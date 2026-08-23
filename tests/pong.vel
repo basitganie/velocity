@@ -1,21 +1,6 @@
-/* ============================================================
-   20_raylib.vel — RayLib: Pong
-   ============================================================
-
-   HOW TO RUN:
-     ./velc tests/pong.vel -o pong
-     ./pong
-
-   Controls:
-     Player 1  W = up / S = down  (press again to stop)
-     Player 2  UP = up / DOWN = down  (press again to stop)
-     SPACE  start / pause / resume
-     R      full reset
-     ESC    quit
-   ============================================================ */
-
 anaw raylib;
 anaw io;
+anaw lafz;
 
 saabit SCREEN_W   = 900;
 saabit SCREEN_H   = 600;
@@ -37,20 +22,11 @@ saabit DIR_UP   = 1;
 saabit DIR_DOWN = 2;
 
 kar score_str(n: adad) -> lafz {
-    agar n == 0 { chu "0"; }
-    agar n == 1 { chu "1"; }
-    agar n == 2 { chu "2"; }
-    agar n == 3 { chu "3"; }
-    agar n == 4 { chu "4"; }
-    agar n == 5 { chu "5"; }
-    agar n == 6 { chu "6"; }
-    agar n == 7 { chu "7"; }
-    agar n == 8 { chu "8"; }
-    chu "9";
+    chu lafz.from_adad(n);
 }
 
 kar main() -> adad {
-    raylib.init_window(SCREEN_W, SCREEN_H, "Velocity Pong");
+    raylib.init_window(SCREEN_W, SCREEN_H, "Pong 1v1");
     raylib.set_target_fps(60);
 
     ath mut p1y: ashari = 255.0;

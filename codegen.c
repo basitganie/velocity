@@ -79,6 +79,15 @@ static const char* arg_saved_reg(CodeGen *cg, int i) {
     return "rax";
 }
 
+static int x86_arg_reg_count(CodeGen *cg) {
+    return cg->target_windows ? 4 : 6;
+}
+
+static int x86_stack_arg_offset(CodeGen *cg, int stack_index) {
+    /* stack_index is zero for the first argument not passed in registers. */
+    return (cg->target_windows ? 48 : 16) + stack_index * 8;
+}
+
 #define ARG_REGS_MAX 8   /* AArch64 has 8; x86-64 uses up to 6 */
 
 /* -- Helpers ------------------------------------------------------- */
@@ -110,20 +119,44 @@ static bool method_find(CodeGen *cg, const char *sname, const char *mname) {
     return false;
 }
 
-static void codegen_register_methods(CodeGen *cg, ASTNode *prog) {
+static const char* method_symbol_find(CodeGen *cg, const char *sname, const char *mname) {
+    for (int i = cg->method_count - 1; i >= 0; i--)
+        if (strcmp(cg->method_struct_tab[i], sname) == 0 &&
+            strcmp(cg->method_name_tab[i],   mname) == 0)
+            return cg->method_symbol_tab[i][0] ? cg->method_symbol_tab[i] : NULL;
+    return NULL;
+}
+
+static void codegen_register_methods_with_prefix(CodeGen *cg, ASTNode *prog,
+                                                 const char *module_name,
+                                                 char native_symbols[][MAX_TOKEN_LEN],
+                                                 int native_symbol_count) {
     if (!prog) return;
     for (int i = 0; i < prog->data.program.function_count; i++) {
         ASTNode *fn = prog->data.program.functions[i];
         if (!fn->data.function.is_method) continue;
         if (cg->method_count >= 1024) continue;
+        char symbol[MAX_TOKEN_LEN*2+4];
+        if (module_name && module_name[0])
+            make_module_symbol(symbol, sizeof(symbol), module_name,
+                               fn->data.function.name);
+        else
+            vl_strncpy(symbol, fn->data.function.name, sizeof(symbol));
+        if (native_symbol_table_has(native_symbols, native_symbol_count, symbol))
+            continue;
         vl_strncpy(cg->method_struct_tab[cg->method_count],
                    fn->data.function.method_struct, MAX_TOKEN_LEN);
         /* short name = everything after StructName__ */
         const char *sep = strstr(fn->data.function.name, "__");
         const char *short_name = sep ? sep + 2 : fn->data.function.name;
         vl_strncpy(cg->method_name_tab[cg->method_count], short_name, MAX_TOKEN_LEN);
+        vl_strncpy(cg->method_symbol_tab[cg->method_count], symbol, MAX_TOKEN_LEN);
         cg->method_count++;
     }
+}
+
+static void codegen_register_methods(CodeGen *cg, ASTNode *prog) {
+    codegen_register_methods_with_prefix(cg, prog, NULL, NULL, 0);
 }
 
 static bool is_copy_by_value_param(ValueType t, TypeInfo *ti) {
@@ -246,9 +279,13 @@ static void       func_sig_add(CodeGen *cg, const char *name,
 static ValueType  codegen_cast(CodeGen *cg, ValueType from, ValueType to);
 static bool       mod_func_table_has(const char *name);
 static FunctionSig* func_sig_find(CodeGen *cg, const char *name);
+static bool       native_symbol_table_has(char symbols[][MAX_TOKEN_LEN],
+                                          int symbol_count,
+                                          const char *name);
 static void       codegen_emit_struct_literal(CodeGen *cg, StructDef *sd, ASTNode *lit);
 static void       codegen_emit_native_externs(CodeGen *cg, const char *mod, const char *asm_path);
-static void       codegen_emit_module(CodeGen *cg, const char *mod, const char *path);
+static void       codegen_emit_module(CodeGen *cg, const char *mod, const char *path,
+                                      const char *native_asm_path);
 static void       codegen_register_structs(CodeGen *cg, ASTNode *program);
 ValueType  codegen_expression(CodeGen *cg, ASTNode *expr);
 static ValueType  infer_expr_type(CodeGen *cg, ASTNode *expr);
@@ -260,6 +297,7 @@ static bool        queue_generic_instantiation(CodeGen *cg, ASTNode *tmpl,
                                                ASTNode **args, int argc,
                                                char *mangled, size_t mangled_sz);
 static void        emit_pending_generic_instantiations(CodeGen *cg);
+static int         typeinfo_size(CodeGen *cg, ValueType t, TypeInfo *ti);
 
 /* -- Array element size -------------------------------------------- */
 static int array_elem_size(CodeGen *cg, TypeInfo *ti) {
@@ -270,6 +308,10 @@ static int array_elem_size(CodeGen *cg, TypeInfo *ti) {
         StructDef *sd = struct_find(cg, ti->elem_typeinfo->struct_name);
         if (!sd) error(ERR_TYPE, "Unknown struct type: %s", ti->elem_typeinfo->struct_name);
         return struct_size(cg, sd);
+    }
+    if (ti->elem_type == TYPE_ARRAY) {
+        if (!ti->elem_typeinfo) error(ERR_CODEGEN, "nested array element missing type info");
+        return typeinfo_size(cg, TYPE_ARRAY, ti->elem_typeinfo);
     }
     return 8;
 }
@@ -451,6 +493,9 @@ static void struct_add_from_ast(CodeGen *cg, ASTNode *def) {
     sd->field_count = def->data.struct_def.field_count;
     sd->is_union = def->data.struct_def.is_union;
     sd->size = -1;
+    sd->generic_count = def->data.struct_def.generic_count;
+    for (int gi = 0; gi < sd->generic_count; gi++)
+        vl_strncpy(sd->generic_params[gi], def->data.struct_def.generic_params[gi], MAX_TOKEN_LEN);
 
     if (sd->field_count > 0) {
         sd->field_names   = (char**)malloc(sizeof(char*) * sd->field_count);
@@ -465,6 +510,82 @@ static void struct_add_from_ast(CodeGen *cg, ASTNode *def) {
                 ? def->data.struct_def.field_typeinfo[i] : NULL);
         }
     }
+}
+
+static TypeInfo* materialize_generic_struct_type(CodeGen *cg, ASTNode *tmpl,
+                                                 TypeInfo *src,
+                                                 ValueType concrete_types[8],
+                                                 TypeInfo *concrete_ti[8],
+                                                 char concrete_names[8][64]) {
+    if (!cg || !tmpl || !src || src->kind != TYPE_STRUCT || !src->struct_name[0])
+        return typeinfo_clone(src);
+
+    StructDef *base = struct_find(cg, src->struct_name);
+    if (!base || base->generic_count <= 0)
+        return typeinfo_clone(src);
+
+    char concrete_name[MAX_TOKEN_LEN];
+    snprintf(concrete_name, sizeof(concrete_name), "%s", base->name);
+    for (int i = 0; i < base->generic_count; i++) {
+        int fslot = -1;
+        for (int g = 0; g < tmpl->data.function.generic_count; g++) {
+            if (strcmp(base->generic_params[i], tmpl->data.function.generic_params[g]) == 0) {
+                fslot = g;
+                break;
+            }
+        }
+        char part[80];
+        snprintf(part, sizeof(part), "__%s", fslot >= 0 ? concrete_names[fslot] : "adad");
+        strncat(concrete_name, part, sizeof(concrete_name) - strlen(concrete_name) - 1);
+    }
+
+    if (!struct_find(cg, concrete_name)) {
+        if (cg->struct_count == cg->struct_cap) {
+            int nc = cg->struct_cap == 0 ? 8 : cg->struct_cap * 2;
+            cg->struct_defs = (StructDef*)realloc(cg->struct_defs, sizeof(StructDef) * nc);
+            if (!cg->struct_defs) error(ERR_FATAL, "Out of memory");
+            cg->struct_cap = nc;
+        }
+        StructDef *sd = &cg->struct_defs[cg->struct_count++];
+        memset(sd, 0, sizeof(*sd));
+        vl_strncpy(sd->name, concrete_name, MAX_TOKEN_LEN);
+        sd->field_count = base->field_count;
+        sd->is_union = base->is_union;
+        sd->size = -1;
+        sd->field_names = (char**)malloc(sizeof(char*) * sd->field_count);
+        sd->field_types = (ValueType*)malloc(sizeof(ValueType) * sd->field_count);
+        sd->field_typeinfo = (TypeInfo**)calloc(sd->field_count, sizeof(TypeInfo*));
+        sd->field_offsets = (int*)calloc(sd->field_count, sizeof(int));
+        for (int i = 0; i < sd->field_count; i++) {
+            sd->field_names[i] = strdup(base->field_names[i]);
+            sd->field_types[i] = base->field_types[i];
+            TypeInfo *fti = base->field_typeinfo ? base->field_typeinfo[i] : NULL;
+            int gslot = -1;
+            if (fti && fti->generic_name[0]) {
+                for (int g = 0; g < tmpl->data.function.generic_count; g++) {
+                    if (strcmp(fti->generic_name, tmpl->data.function.generic_params[g]) == 0) {
+                        gslot = g;
+                        break;
+                    }
+                }
+            }
+            if (gslot >= 0) {
+                sd->field_types[i] = concrete_types[gslot];
+                sd->field_typeinfo[i] = typeinfo_clone(concrete_ti[gslot]);
+            } else {
+                sd->field_typeinfo[i] = typeinfo_clone(fti);
+            }
+        }
+    }
+
+    TypeInfo *out = typeinfo_clone(src);
+    if (!out) {
+        out = (TypeInfo*)calloc(1, sizeof(TypeInfo));
+        if (!out) error(ERR_FATAL, "Out of memory");
+        out->kind = TYPE_STRUCT;
+    }
+    vl_strncpy(out->struct_name, concrete_name, MAX_TOKEN_LEN);
+    return out;
 }
 
 static void codegen_register_structs(CodeGen *cg, ASTNode *prog) {
@@ -489,7 +610,7 @@ static TypeInfo* typeinfo_clone(TypeInfo *ti) {
         memcpy(c->tuple_types, ti->tuple_types,
                sizeof(ValueType)*ti->tuple_count);
     }
-    if (ti->kind == TYPE_ARRAY && ti->elem_typeinfo)
+    if ((ti->kind == TYPE_ARRAY || ti->kind == TYPE_PTR) && ti->elem_typeinfo)
         c->elem_typeinfo = typeinfo_clone(ti->elem_typeinfo);
     return c;
 }
@@ -631,6 +752,10 @@ static bool queue_generic_instantiation(CodeGen *cg, ASTNode *tmpl,
                 break;
             }
         }
+    } else if (cret == TYPE_STRUCT && orti) {
+        crti = materialize_generic_struct_type(cg, tmpl, orti,
+                                               concrete_types, concrete_ti,
+                                               concrete_names);
     } else {
         crti = typeinfo_clone(orti);
     }
@@ -1448,6 +1573,8 @@ static TypeInfo* expr_typeinfo(CodeGen *cg, ASTNode *expr) {
     }
     case AST_FIELD_ACCESS: {
         TypeInfo *bti = expr_typeinfo(cg, expr->data.field_access.base);
+        if (bti && bti->kind == TYPE_PTR && bti->elem_type == TYPE_STRUCT)
+            bti = bti->elem_typeinfo;
         if (!bti || bti->kind != TYPE_STRUCT) return NULL;
         StructDef *sd = struct_find(cg, bti->struct_name);
         if (!sd) return NULL;
@@ -1950,14 +2077,21 @@ static StructDef* emit_struct_addr(CodeGen *cg, ASTNode *expr) {
         if (fidx < 0) error_at(ERR_TYPE, expr->line, expr->column,
                                 "unknown field '%s'",
                                 expr->data.field_access.field_name);
-        if (parent->field_types[fidx] != TYPE_STRUCT)
+        TypeInfo *fti = parent->field_typeinfo ? parent->field_typeinfo[fidx] : NULL;
+        bool ptr_to_struct = fti && fti->kind == TYPE_PTR &&
+                             fti->elem_type == TYPE_STRUCT &&
+                             fti->elem_typeinfo;
+        if (parent->field_types[fidx] != TYPE_STRUCT && !ptr_to_struct)
             error_at(ERR_TYPE, expr->line, expr->column,
                      "field '%s' is not a struct",
                      expr->data.field_access.field_name);
         struct_size(cg, parent);
         codegen_emit(cg,"    add rax, %d", parent->field_offsets[fidx]);
-        TypeInfo *fti = parent->field_typeinfo ? parent->field_typeinfo[fidx] : NULL;
         if (!fti) error(ERR_CODEGEN, "struct field missing type info");
+        if (ptr_to_struct) {
+            codegen_emit(cg,"    mov rax, [rax]");
+            fti = fti->elem_typeinfo;
+        }
         StructDef *child = struct_find(cg, fti->struct_name);
         if (!child) error(ERR_TYPE, "unknown struct '%s'", fti->struct_name);
         return child;
@@ -3251,7 +3385,10 @@ ValueType codegen_expression(CodeGen *cg, ASTNode *expr) {
             codegen_emit(cg,"    lea rax, [rbp - %d]", sret_off);
             codegen_emit(cg,"    push rax");
         }
-        for (int i = 0; i < argc + (ret_sret?1:0); i++)
+        int total_args = argc + (ret_sret ? 1 : 0);
+        int reg_args = total_args < x86_arg_reg_count(cg) ? total_args : x86_arg_reg_count(cg);
+        int stack_args = total_args - reg_args;
+        for (int i = 0; i < reg_args; i++)
             codegen_emit(cg,"    pop %s", arg_reg(cg, i));
         /* Indirect call if call_name resolves to a function pointer variable */
         {
@@ -3267,6 +3404,7 @@ ValueType codegen_expression(CodeGen *cg, ASTNode *expr) {
                 codegen_emit(cg,"    call %s", call_name);
             }
             if (cg->target_windows) codegen_emit(cg,"    add rsp, 32");
+            if (stack_args > 0) codegen_emit(cg,"    add rsp, %d", stack_args * 8);
         }
         emit_try_error_probe(cg);
         if (ret_sret) {
@@ -3290,10 +3428,10 @@ ValueType codegen_expression(CodeGen *cg, ASTNode *expr) {
             int vi = codegen_find_var(cg, mname);
             if (vi >= 0 && cg->var_types[vi] == TYPE_STRUCT) {
                 TypeInfo *vti = cg->var_typeinfo[vi];
-                if (vti && vti->struct_name[0] && method_find(cg, vti->struct_name, fname)) {
-                    char mangled[MAX_TOKEN_LEN*2+4];
-                    snprintf(mangled, sizeof(mangled), "%s__%s", vti->struct_name, fname);
-                    FunctionSig *sig = func_sig_find(cg, mangled);
+                const char *method_symbol = vti && vti->struct_name[0]
+                    ? method_symbol_find(cg, vti->struct_name, fname) : NULL;
+                if (method_symbol) {
+                    FunctionSig *sig = func_sig_find(cg, method_symbol);
                     bool ret_sret = sig && (sig->return_type == TYPE_TUPLE ||
                                            sig->return_type == TYPE_STRUCT);
                     int sret_off = 0;
@@ -3327,11 +3465,14 @@ ValueType codegen_expression(CodeGen *cg, ASTNode *expr) {
                         codegen_emit(cg,"    push rax");
                     }
                     int total = 1 + argc + (ret_sret ? 1 : 0);
-                    for (int i = 0; i < total; i++)
+                    int reg_args = total < x86_arg_reg_count(cg) ? total : x86_arg_reg_count(cg);
+                    int stack_args = total - reg_args;
+                    for (int i = 0; i < reg_args; i++)
                         codegen_emit(cg,"    pop %s", arg_reg(cg, i));
                     if (cg->target_windows) codegen_emit(cg,"    sub rsp, 32");
-                    codegen_emit(cg,"    call %s", mangled);
+                    codegen_emit(cg,"    call %s", method_symbol);
                     if (cg->target_windows) codegen_emit(cg,"    add rsp, 32");
+                    if (stack_args > 0) codegen_emit(cg,"    add rsp, %d", stack_args * 8);
                     if (ret_sret) {
                         codegen_emit(cg,"    lea rax, [rbp - %d]", sret_off);
                         return sig->return_type;
@@ -3765,11 +3906,15 @@ ValueType codegen_expression(CodeGen *cg, ASTNode *expr) {
             codegen_emit(cg,"    lea rax, [rbp - %d]", sret_off);
             codegen_emit(cg,"    push rax");
         }
-        for (int i = 0; i < argc + (ret_sret?1:0); i++)
+        int total_args = argc + (ret_sret ? 1 : 0);
+        int reg_args = total_args < x86_arg_reg_count(cg) ? total_args : x86_arg_reg_count(cg);
+        int stack_args = total_args - reg_args;
+        for (int i = 0; i < reg_args; i++)
             codegen_emit(cg,"    pop %s", arg_reg(cg,i));
         if (cg->target_windows) codegen_emit(cg,"    sub rsp, 32");
         codegen_emit(cg,"    call %s", full);
         if (cg->target_windows) codegen_emit(cg,"    add rsp, 32");
+        if (stack_args > 0) codegen_emit(cg,"    add rsp, %d", stack_args * 8);
         emit_try_error_probe(cg);
         if (ret_sret) {
             codegen_emit(cg,"    lea rax, [rbp - %d]", sret_off);
@@ -3865,6 +4010,14 @@ void codegen_statement(CodeGen *cg, ASTNode *stmt) {
             }
         } else {
             codegen_emit(cg,"    xor rax, rax");
+        }
+        if (cg->target_windows && cg->current_module[0] == '\0') {
+            codegen_emit(cg,"    add rsp, 8");
+            codegen_emit(cg,"    pop r13");
+            codegen_emit(cg,"    pop r12");
+            codegen_emit(cg,"    pop rdi");
+            codegen_emit(cg,"    pop rsi");
+            codegen_emit(cg,"    pop rbx");
         }
         codegen_emit(cg,"    mov rsp, rbp");
         codegen_emit(cg,"    pop rbp");
@@ -4105,6 +4258,15 @@ void codegen_statement(CodeGen *cg, ASTNode *stmt) {
         if (decl == TYPE_STRUCT) {
             TypeInfo *ti = stmt->data.let.type_info;
             if (!ti) error_at(ERR_TYPE, stmt->line, stmt->column, "struct declaration needs type info");
+            StructDef *annot_sd = struct_find(cg, ti->struct_name);
+            if (annot_sd && annot_sd->generic_count > 0 &&
+                (val->type == AST_CALL || val->type == AST_MODULE_CALL)) {
+                TypeInfo *ret_ti = expr_typeinfo(cg, val);
+                if (ret_ti && ret_ti->kind == TYPE_STRUCT && ret_ti->struct_name[0]) {
+                    ti = typeinfo_clone(ret_ti);
+                    stmt->data.let.type_info = ti;
+                }
+            }
             codegen_add_var(cg, stmt->data.let.var_name, TYPE_STRUCT,
                             stmt->data.let.is_mut, ti);
             int idx = cg->var_count - 1;
@@ -5287,6 +5449,7 @@ void codegen_function(CodeGen *cg, ASTNode *func) {
         codegen_emit(cg,"    push rdi");
         codegen_emit(cg,"    push r12");
         codegen_emit(cg,"    push r13");
+        codegen_emit(cg,"    sub  rsp, 8");
     }
 
     if (cg->has_sret) {
@@ -5298,7 +5461,7 @@ void codegen_function(CodeGen *cg, ASTNode *func) {
 
     if (!cg->target_aarch64) {
         int reg_count = func->data.function.param_count + (cg->has_sret ? 1 : 0);
-        int reg_max = cg->target_windows ? 4 : 6;
+        int reg_max = x86_arg_reg_count(cg);
         if (reg_count > reg_max) reg_count = reg_max;
         for (int i = 0; i < reg_count; i++)
             codegen_emit(cg,"    mov %s, %s", arg_saved_reg(cg, i), arg_reg(cg, i));
@@ -5321,20 +5484,26 @@ void codegen_function(CodeGen *cg, ASTNode *func) {
             pti->is_ref = true;
         }
         int reg_idx = i + (cg->has_sret ? 1 : 0);
-        if (reg_idx >= ARG_REGS_MAX)
-            error_at(ERR_TYPE, func->line, func->column,
-                     "function '%s' has too many parameters (max %d)",
-                     func->data.function.name, ARG_REGS_MAX);
         codegen_add_var(cg, func->data.function.param_names[i], pt, true, pti);
         if (!param_ref && is_copy_by_value_param(pt, pti)) {
             int dst_off = cg->stack_offset;
             int sz = typeinfo_size(cg, pt, pti);
-            codegen_emit(cg,"    mov rdx, %s", arg_saved_reg(cg, reg_idx));
+            if (reg_idx < x86_arg_reg_count(cg))
+                codegen_emit(cg,"    mov rdx, %s", arg_saved_reg(cg, reg_idx));
+            else
+                codegen_emit(cg,"    mov rdx, [rbp + %d]",
+                             x86_stack_arg_offset(cg, reg_idx - x86_arg_reg_count(cg)));
             codegen_emit(cg,"    lea rax, [rbp - %d]", dst_off);
             emit_copy_bytes_x86(cg, "rax", "rdx", sz);
         } else {
-            codegen_emit(cg,"    mov [rbp - %d], %s",
-                         cg->stack_offset, arg_saved_reg(cg, reg_idx));
+            if (reg_idx < x86_arg_reg_count(cg)) {
+                codegen_emit(cg,"    mov [rbp - %d], %s",
+                             cg->stack_offset, arg_saved_reg(cg, reg_idx));
+            } else {
+                codegen_emit(cg,"    mov rax, [rbp + %d]",
+                             x86_stack_arg_offset(cg, reg_idx - x86_arg_reg_count(cg)));
+                codegen_emit(cg,"    mov [rbp - %d], rax", cg->stack_offset);
+            }
         }
     }
 
@@ -5343,6 +5512,7 @@ void codegen_function(CodeGen *cg, ASTNode *func) {
 
     /* implicit epilogue / fallthrough */
     if (cg->target_windows) {
+        codegen_emit(cg,"    add rsp, 8");
         codegen_emit(cg,"    pop r13");
         codegen_emit(cg,"    pop r12");
         codegen_emit(cg,"    pop rdi");
@@ -5381,8 +5551,48 @@ static void codegen_emit_native_externs(CodeGen *cg, const char *module_name,
     codegen_emit(cg,"");
 }
 
+static bool native_symbol_table_has(char symbols[][MAX_TOKEN_LEN],
+                                    int symbol_count,
+                                    const char *name) {
+    for (int i = 0; i < symbol_count; i++)
+        if (strcmp(symbols[i], name) == 0) return true;
+    return false;
+}
+
+static int load_native_symbols(const char *asm_path,
+                               char symbols[][MAX_TOKEN_LEN],
+                               int max_symbols) {
+    if (!asm_path || !asm_path[0]) return 0;
+    FILE *f = fopen(asm_path, "r");
+    if (!f) return 0;
+
+    int count = 0;
+    char line[1024];
+    while (fgets(line, sizeof(line), f)) {
+        char *p = line;
+        while (*p==' '||*p=='\t') p++;
+        if (strncmp(p, "global", 6) != 0) continue;
+        p += 6;
+        if (*p!=' '&&*p!='\t') continue;
+        while (*p==' '||*p=='\t') p++;
+
+        char sym[MAX_TOKEN_LEN];
+        int j = 0;
+        while (*p&&*p!='\n'&&*p!='\r'&&*p!=' '&&*p!='\t'&&j<MAX_TOKEN_LEN-1)
+            sym[j++] = *p++;
+        sym[j] = '\0';
+        if (j == 0 || native_symbol_table_has(symbols, count, sym)) continue;
+        if (count < max_symbols)
+            vl_strncpy(symbols[count++], sym, MAX_TOKEN_LEN);
+    }
+
+    fclose(f);
+    return count;
+}
+
 static void codegen_emit_module(CodeGen *cg, const char *module_name,
-                                const char *file_path) {
+                                const char *file_path,
+                                const char *native_asm_path) {
     char *src = read_file(file_path);
     if (!src) return;
     ErrorContext prev = error_get_context();
@@ -5395,9 +5605,59 @@ static void codegen_emit_module(CodeGen *cg, const char *module_name,
     if (!toks) { error_set_context(prev.filename, prev.source); free(src); return; }
     int ntok = lexer_tokenize(&lx, toks, MAX_TOKENS);
     Parser pr; parser_init(&pr, toks, ntok);
+    /* BFS transitive preload after parser_init resets enum table */
+    {
+        char wl[MAX_IMPORTS][MAX_PATH_LEN], vis[MAX_IMPORTS][MAX_PATH_LEN];
+        int wl_n = 0, vis_n = 0;
+        for (int _i = 0; _i < ntok - 1; _i++) {
+            if (toks[_i].type != TOK_ANAW) continue;
+            if (toks[_i+1].type != TOK_IDENTIFIER) continue;
+            char _path[MAX_PATH_LEN]; bool _found = false;
+            char _dir[MAX_PATH_LEN];
+            vl_strncpy(_dir, file_path, MAX_PATH_LEN);
+            char *_sl = strrchr(_dir, '/');
+            if (!_sl) _sl = strrchr(_dir, '\\');
+            if (_sl) *_sl = '\0'; else vl_strncpy(_dir, ".", MAX_PATH_LEN);
+            snprintf(_path, MAX_PATH_LEN, "%s/%s.vel", _dir, toks[_i+1].value);
+            if (file_exists(_path)) _found = true;
+            if (!_found) { snprintf(_path, MAX_PATH_LEN, "./%s.vel", toks[_i+1].value); if (file_exists(_path)) _found = true; }
+            if (_found && wl_n < MAX_IMPORTS) vl_strncpy(wl[wl_n++], _path, MAX_PATH_LEN);
+        }
+        while (wl_n > 0) {
+            char cur[MAX_PATH_LEN]; vl_strncpy(cur, wl[--wl_n], MAX_PATH_LEN);
+            bool already = false;
+            for (int _v = 0; _v < vis_n; _v++) if (strcmp(vis[_v], cur) == 0) { already = true; break; }
+            if (already) continue;
+            if (vis_n < MAX_IMPORTS) vl_strncpy(vis[vis_n++], cur, MAX_PATH_LEN);
+            parser_preload_module_consts(cur);
+            char *_sub = read_file(cur); if (!_sub) continue;
+            Lexer _sl2; lexer_init(&_sl2, _sub);
+            Token *_st = (Token*)malloc(sizeof(Token) * MAX_TOKENS);
+            if (!_st) { free(_sub); continue; }
+            int _sn = lexer_tokenize(&_sl2, _st, MAX_TOKENS);
+            char _sdir[MAX_PATH_LEN]; vl_strncpy(_sdir, cur, MAX_PATH_LEN);
+            char *_sd = strrchr(_sdir, '/'); if (!_sd) _sd = strrchr(_sdir, '\\');
+            if (_sd) *_sd = '\0'; else vl_strncpy(_sdir, ".", MAX_PATH_LEN);
+            for (int _si = 0; _si < _sn - 1; _si++) {
+                if (_st[_si].type != TOK_ANAW) continue;
+                if (_st[_si+1].type != TOK_IDENTIFIER) continue;
+                char _sp[MAX_PATH_LEN];
+                snprintf(_sp, MAX_PATH_LEN, "%s/%s.vel", _sdir, _st[_si+1].value);
+                if (file_exists(_sp) && wl_n < MAX_IMPORTS) vl_strncpy(wl[wl_n++], _sp, MAX_PATH_LEN);
+            }
+            free(_st); free(_sub);
+        }
+    }
     ASTNode *prog = parse_program(&pr);
     codegen_register_structs(cg, prog);
     free(toks);
+
+    char native_symbols[MAX_MOD_FUNCS][MAX_TOKEN_LEN];
+    int native_symbol_count = load_native_symbols(native_asm_path,
+                                                  native_symbols,
+                                                  MAX_MOD_FUNCS);
+    codegen_register_methods_with_prefix(cg, prog, module_name,
+                                         native_symbols, native_symbol_count);
 
     mod_func_table_clear();
     for (int i = 0; i < prog->data.program.function_count; i++)
@@ -5408,6 +5668,8 @@ static void codegen_emit_module(CodeGen *cg, const char *module_name,
         char mangled[MAX_TOKEN_LEN*2+4];
         make_module_symbol(mangled, sizeof(mangled), module_name,
                            fn->data.function.name);
+        if (native_symbol_table_has(native_symbols, native_symbol_count, mangled))
+            continue;
         func_sig_add(cg, mangled,
                      fn->data.function.return_type,
                      fn->data.function.return_typeinfo,
@@ -5431,6 +5693,8 @@ static void codegen_emit_module(CodeGen *cg, const char *module_name,
         char mangled[MAX_TOKEN_LEN*2+4];
         make_module_symbol(mangled, sizeof(mangled), module_name,
                            fn->data.function.name);
+        if (native_symbol_table_has(native_symbols, native_symbol_count, mangled))
+            continue;
         codegen_emit(cg,"global %s", mangled);
         codegen_emit(cg,"%s:", mangled);
         codegen_emit(cg,"    push rbp");
@@ -5443,7 +5707,7 @@ static void codegen_emit_module(CodeGen *cg, const char *module_name,
         }
         {
             int reg_count = fn->data.function.param_count + (cg->has_sret ? 1 : 0);
-            int reg_max = cg->target_windows ? 4 : 6;
+            int reg_max = x86_arg_reg_count(cg);
             if (reg_count > reg_max) reg_count = reg_max;
             for (int i = 0; i < reg_count; i++)
                 codegen_emit(cg,"    mov %s, %s", arg_saved_reg(cg, i), arg_reg(cg, i));
@@ -5468,11 +5732,22 @@ static void codegen_emit_module(CodeGen *cg, const char *module_name,
             if (!param_ref && is_copy_by_value_param(pt, pti)) {
                 int dst_off = cg->stack_offset;
                 int sz = typeinfo_size(cg, pt, pti);
-                codegen_emit(cg,"    mov rdx, %s", arg_saved_reg(cg, reg_idx));
+                if (reg_idx < x86_arg_reg_count(cg))
+                    codegen_emit(cg,"    mov rdx, %s", arg_saved_reg(cg, reg_idx));
+                else
+                    codegen_emit(cg,"    mov rdx, [rbp + %d]",
+                                 x86_stack_arg_offset(cg, reg_idx - x86_arg_reg_count(cg)));
                 codegen_emit(cg,"    lea rax, [rbp - %d]", dst_off);
                 emit_copy_bytes_x86(cg, "rax", "rdx", sz);
             } else {
-                codegen_emit(cg,"    mov [rbp - %d], %s", cg->stack_offset, arg_saved_reg(cg,reg_idx));
+                if (reg_idx < x86_arg_reg_count(cg)) {
+                    codegen_emit(cg,"    mov [rbp - %d], %s",
+                                 cg->stack_offset, arg_saved_reg(cg, reg_idx));
+                } else {
+                    codegen_emit(cg,"    mov rax, [rbp + %d]",
+                                 x86_stack_arg_offset(cg, reg_idx - x86_arg_reg_count(cg)));
+                    codegen_emit(cg,"    mov [rbp - %d], rax", cg->stack_offset);
+                }
             }
         }
         for (int j = 0; j < fn->data.function.body_count; j++)
@@ -7354,9 +7629,11 @@ void codegen_program(CodeGen *cg, ASTNode *program) {
             char *asm_path = module_manager_find_asm(cg->module_mgr, mod);
             if (asm_path) {
                 codegen_emit_native_externs(cg, mod, asm_path);
+                if (strcmp(mod, "json") == 0)
+                    codegen_emit_module(cg, mod, path, asm_path);
                 free(asm_path);
             } else {
-                codegen_emit_module(cg, mod, path);
+                codegen_emit_module(cg, mod, path, NULL);
             }
         }
         free(path);
@@ -7458,8 +7735,8 @@ void codegen_program(CodeGen *cg, ASTNode *program) {
            and the trampoline calls it.
            The codegen_function already uses func->data.function.name,
            so we handle this in main.c by renaming 'main' to 'main_vel' on Windows. */
-    } else {
-        /* Linux: _start directly */
+    } else if (!cg->module_prefix[0]) {
+        /* Linux: _start directly — only for executables */
         codegen_emit(cg,"global _start");
         codegen_emit(cg,"_start:");
         codegen_emit(cg,"    mov rbx, rsp");

@@ -1,0 +1,726 @@
+Processing: ./examples/01_hello.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+Salam Duniya!
+Hello, Velocity v0.3.0!
+println also adds a newline
+
+Processing: ./examples/02_variables.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+name   = Ahmad
+age    = 25
+height = 5.900000
+alive  = 1
+score  = 140
+x=42  y=3.140000  s=salam  b=0
+MAX_SIZE = 256
+VERSION  = 3
+3.14 as adad = 3
+
+Processing: ./examples/03_operators.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+17 + 5 = 22
+17 - 5 = 12
+17 * 5 = 85
+17 / 5 = 3
+17 % 5 = 2
+7.500000 / 2.000000 = 3.750000
+5 == 5 : 1
+5 != 3 : 1
+3 <  7 : 1
+7 >= 7 : 1
+poz wa poz = 1
+poz ya apuz = 1
+na poz     = 0
+na apuz    = 1
+0b1100 & 0b1010 = 8
+0b1100 | 0b1010 = 14
+0b1100 ^ 0b1010 = 6
+~0b1100         = -13
+1 << 4          = 16
+64 >> 2         = 16
+after +=5  : 15
+after -=3  : 12
+after *=2  : 24
+after /=4  : 6
+after %=3  : 0
+
+Processing: ./examples/04_control_flow.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+grade: B
+sum 1..10 = 55
+squares: 1 4 9 16 25 
+array total = 150
+broke at j = 5
+odd numbers: 1 3 5 7 9 
+3x3 table:
+1 2 3 
+2 4 6 
+3 6 9 
+
+Processing: ./examples/05_functions.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+Salam, Basit!
+3 + 7     = 10
+clamp(-5) = 0
+clamp(15) = 10
+area(5.0) = 78.539816
+10!       = 3628800
+fib(10)   = 55
+2^10      = 1024
+is_even(4)  = 1
+is_prime(17)= 1
+is_prime(18)= 0
+primes <30: 2 3 5 7 11 13 17 19 23 29 
+
+Processing: ./examples/06_structs.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+Noktah(3, 4)
+p1.x = 3  p1.y = 4
+Noktah(10, 20)
+len_sq(3,4) = 25.000000
+dot         = 11.000000
+Ahmad, age 25, height 5.900000
+manhattan dist = 10
+This is a println equivalent
+  (1, 2)
+  (4, 5)
+End
+
+Processing: ./examples/07_amal.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+counter = 3
+counter = 8
+after reset = 0
+Vec2(3.000000, 4.000000)
+len_sq = 25.000000
+dot    = 11.000000
+Vec2(6.000000, 8.000000)
+peek  = 30
+size  = 3
+pop   = 30
+pop   = 20
+empty = 0
+empty = 1
+
+Processing: ./examples/08_pointers.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+x  = 10
+*p = 10
+x after *p=99 : 99
+n after double = 14
+n after double = 28
+m after double = 10
+before swap: a=100 b=200
+after  swap: a=200 b=100
+rect before: x=5 y=10
+rect after:  x=0 y=0
+got = 42
+
+Processing: ./examples/09_arrays.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+nums[0] = 10
+len     = 5
+[10, 20, 30, 40, 50]
+sum = 150
+[1, 2, 99, 4, 5]
+sum([1..5]) = 111
+find(99)    = 2
+find(999)   = -1
+[5, 4, 3, 2, 1]
+before sort: [5, 1, 4, 2, 8, 3]
+after  sort: [1, 2, 3, 4, 5, 8]
+float[1] = 2.200000
+matrix[1][2] = 6
+after append: [1, 2, 3, 4, 5]
+
+Processing: ./examples/10_scope.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+inner outer = 999
+outer after agar = 1
+nate y = 5
+outer y = 10
+inner[0] = 0
+inner[1] = 10
+inner[2] = 20
+i after yeli = 3
+tot = 10
+sum1=3 sum2=10
+result from bare block = 15
+p=1 q=2 r=3
+p=1 q=2
+p=1
+
+Processing: ./examples/11_optionals.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+x ?? 99 = 42
+y ?? 99 = 99
+x.is_some() = 1
+y.is_none() = 1
+x.unwrap_or(0) = 42
+y.unwrap_or(7) = 7
+f ?? 0.0 = 3.140000
+g ?? 0.0 = 140000.000000
+pb is true
+nb defaulted to true
+ps = salam
+ns = nahi
+sp.is_some() = 1
+np.is_none() = 1
+10/2 = 5
+10/0 = -1
+found 9  at 3
+found 99 at -1
+
+Processing: ./examples/12_tuples.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+min=1  max=9
+17/5 = 3 rem 2
+3.75 -> int=3.000000 frac=0.750000
+midpoint = (2.000000, 3.000000)
+100 = 7 * 14 + 2
+
+Processing: ./examples/13_function_pointers.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+double(5) = 10
+triple(5) = 15
+square(5) = 25
+apply(negate, 42) = -42
+apply(double, 7)  = 14
+square(double(3)) = 36
+double(square(3)) = 18
+doubled: [2, 4, 6, 8, 10]
+squares: [1, 4, 9, 16, 25]
+sum     = 15
+product = 120
+ops[0](6) = 12
+ops[1](6) = 18
+ops[2](6) = 36
+ops[3](6) = -6
+
+Processing: ./examples/14_error_handling.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+10/2 = 5
+caught div/0, code=1
+sqrt(9) = 3
+caught sqrt(-4), code=2
+inner caught: 42
+outer caught: 99
+no throw: y=6
+catch ran: 0
+
+Processing: ./examples/15_io.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+=== chhaap (printf-style) ===
+integer : 42
+float   : 3.141590
+string  : salam
+hex     : ff
+HEX     : FF
+octal   : 377
+sci     : 1.234567e+04
+bool    : 1
+
+=== chhaapln / print ===
+100
+2.718000
+duniya
+poz
+42
+3.140000
+velocity
+
+=== padding ===
+'    25'
+'25    '
+'000025'
+'+25'
+'   3.141'
+'vel     '
+
+=== debug ===
+adad: 42
+ashari: 3.140000
+bool: poz
+lafz: salam
+
+=== printArr ===
+[1, 2, 3, 4, 5]
+[1.100000, 2.200000, 3.299999]
+
+=== file I/O ===
+write    : 0
+exists   : 1
+read     : Salam Duniya
+append   : 0
+appended :
+Salam Duniya
+doosri satar
+delete   : 0
+deleted  : exists=0
+Done
+
+Processing: ./examples/16_math.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+pi  = 3.141592
+e   = 2.718281
+tau = 6.283185
+
+--- basic ---
+abs(-7.5)     = 7.500000
+iabs(-42)     = 42
+min(3,7)      = 3
+max(3,7)      = 7
+clamp(15,0,10)= 10
+floor(3.7)    = 3.000000
+ceil(3.2)     = 4.000000
+trunc(3.9)    = 3.000000
+
+--- power/log ---
+sqrt(144)  = 12.000000
+cbrt(27)   = 3.000000
+pow(2,10)  = 1024.000000
+exp(1)     = 2.718281
+log(e)     = 1.000000
+log2(8)    = 2.999999
+log10(100) = 2.000000
+
+--- trig ---
+sin(pi/2)  = 1.000000
+cos(0)     = 1.000000
+tan(pi/4)  = 1.000000
+atan2(1,1) = 0.775786
+degrees(pi)= 180.000000
+radians(180)=3.141592
+
+--- integer ---
+factorial(10)= 3628800
+gcd(48,18)   = 6
+lcm(4,6)     = 12
+isqrt(144)   = 12
+comb(5,2)    = 10
+perm(5,2)    = 20
+
+--- float checks ---
+isnan(nan)   = 1
+isinf(inf)   = 1
+isfinite(3.14)=1
+isclose(1,1) = 1
+
+--- array ---
+fsum([1..5]) = 15.000000
+prod([1..5]) = 120.000000
+sumprod      = 30.000000
+
+--- geometry ---
+hypot(3,4)      = 5.000000
+dist(0,0,3,4)   = 5.000000
+
+Processing: ./examples/17_lafz.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+len        = 5
+trim       = 'Salam Duniya'
+upper      = SALAM DUNIYA
+lower      = salam duniya
+concat     = Salam Ahmad
+repeat(3)  = ababab
+slice(0,3) = Vel
+slice(3,8) = ocity
+find('quick')    = 4
+find('missing')  = -1
+contains('fox') = poz
+starts('the')   = poz
+ends('fox')     = poz
+count('the')    = poz
+replace        = foo bar foo
+pad_left(6)    = '----42'
+pad_right(6)   = '42----'
+char_at(1)     = B
+from_harf(65)  = A
+from_adad(42)  = 42
+to_adad('99')  = 99
+eq('a','a')    = poz
+eq('a','b')    = apuz
+split[0] = one,two,three
+split[1] = 
+split[2] = 
+1
+join     = one,two,three
+Hello Basit, you are 25 years old!
+
+Processing: ./examples/18_system.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+Start
+=== shell ===
+user : basit1412
+date : DATE
+OK
+echo OK exit code==0: 1
+RUN
+echo RUN exit code: 0
+
+=== env ===
+HOME  = /home/basit1412
+USERPROFILE = 
+SHELL = /bin/bash
+COMSPEC = 
+missing = ''
+
+=== process ===
+pid   = 13169
+ppid  = 13168
+argc  = 1
+argv0 = ./tests/test
+
+=== OS ===
+uname = Linux 6.6.87.2-microsoft-standard-WSL2
+
+=== filesystem ===
+cwd   = /mnt/c/Users/LENOVO/Downloads/velocity-0.3.1
+mkdir = 0
+exists= poz
+after rm: apuz
+Done
+
+Processing: ./examples/19_memory.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+=== malloc ===
+buf allocated at 657121952
+stored/loaded: 3735928559
+after memset:  0
+bytes: Hi
+uadad: 72
+uadad: 105
+
+=== calloc ===
+calloc[0] = 0
+after store = 999
+
+=== memcpy ===
+dst[0] = ABCD
+dst[1] = 1234
+
+=== ptr_add ===
+slot[0] = 0
+slot[1] = 100
+slot[2] = 200
+slot[3] = 300
+slot[4] = 400
+
+=== C strings ===
+strlen = 12
+strcmp(orig,dup) = 0
+
+=== realloc ===
+after realloc: 777
+done
+
+Processing: ./examples/20_raylib.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+INFO: Initializing raylib 6.1-dev
+INFO: Platform backend: DESKTOP (GLFW)
+INFO: Supported raylib modules:
+INFO:     > rcore:..... loaded (mandatory)
+INFO:     > rlgl:...... loaded (mandatory)
+INFO:     > rshapes:... loaded (optional)
+INFO:     > rtextures:. loaded (optional)
+INFO:     > rtext:..... loaded (optional)
+INFO:     > rmodels:... loaded (optional)
+INFO:     > raudio:.... loaded (optional)
+INFO: DISPLAY: Device initialized successfully 
+INFO:     > Display size: 1366 x 768
+INFO:     > Screen size:  900 x 600
+INFO:     > Render size:  900 x 600
+INFO:     > Viewport offsets: 0, 0
+INFO: GLAD: OpenGL extensions loaded successfully
+INFO: GL: Supported extensions count: 231
+INFO: GL: OpenGL device information:
+INFO:     > Vendor:   Mesa
+INFO:     > Renderer: llvmpipe (LLVM 20.1.8, 256 bits)
+INFO:     > Version:  4.5 (Core Profile) Mesa 26.0.0-devel
+INFO:     > GLSL:     4.50
+INFO: GL: VAO extension detected, VAO functions loaded successfully
+INFO: GL: NPOT textures extension detected, full NPOT textures supported
+INFO: GL: DXT compressed textures supported
+INFO: GL: ETC2/EAC compressed textures supported
+INFO: PLATFORM: DESKTOP (GLFW - X11): Initialized successfully
+INFO: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 1] Default texture loaded successfully
+INFO: SHADER: [ID 1] Vertex shader compiled successfully
+INFO: SHADER: [ID 2] Fragment shader compiled successfully
+INFO: SHADER: [ID 3] Program shader loaded successfully
+INFO: SHADER: [ID 3] Default shader loaded successfully
+INFO: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
+INFO: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
+INFO: RLGL: Default OpenGL state initialized successfully
+INFO: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Default font loaded successfully (224 glyphs)
+INFO: SYSTEM: Working Directory: /mnt/c/Users/LENOVO/Downloads/velocity-0.3.1
+INFO: TIMER: Target time per frame: 16.667 milliseconds
+fps=0  bx=454.000000  _by=303.000000fps=77  bx=458.000000  _by=306.000000fps=65  bx=462.000000  _by=309.000000fps=61  bx=466.000000  _by=312.000000fps=57  bx=470.000000  _by=315.000000fps=53  bx=474.000000  _by=318.000000fps=51  bx=478.000000  _by=321.000000fps=49  bx=482.000000  _by=324.000000fps=49  bx=486.000000  _by=327.000000fps=47  bx=490.000000  _by=330.000000fps=45  bx=494.000000  _by=333.000000fps=43  bx=498.000000  _by=336.000000fps=41  bx=502.000000  _by=339.000000fps=39  bx=506.000000  _by=342.000000fps=38  bx=510.000000  _by=345.000000fps=37  bx=514.000000  _by=348.000000fps=36  bx=518.000000  _by=351.000000fps=35  bx=522.000000  _by=354.000000fps=35  bx=526.000000  _by=357.000000fps=35  bx=530.000000  _by=360.000000fps=34  bx=534.000000  _by=363.000000fps=32  bx=538.000000  _by=366.000000fps=32  bx=542.000000  _by=369.000000fps=32  bx=546.000000  _by=372.000000fps=31  bx=550.000000  _by=375.000000fps=30  bx=554.000000  _by=378.000000INFO: TEXTURE: [ID 2] Unloaded texture data from VRAM (GPU)
+INFO: SHADER: [ID 3] Default shader unloaded successfully
+INFO: TEXTURE: [ID 1] Default texture unloaded successfully
+INFO: Window closed successfully
+
+Processing: ./examples/21_sdl2.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+
+Processing: ./examples/22_hashmap.vel
+Compiler output:
+/usr/bin/ld: warning: tests/test__io.o: missing .note.GNU-stack section implies executable stack
+/usr/bin/ld: NOTE: This behaviour is deprecated and will be removed in a future version of the linker
+[velocity] [OK]  tests/test
+
+Binary output:
+count after 5 inserts: 5
+score = 9001 (expect: 9001)
+ratio = 3.140000 (expect: 3.14)
+naam  = Basit Ahmad (expect: Basit Ahmad)
+has 'score':   poz (expect: poz)
+has 'missing': apuz (expect: apuz)
+count before update : 5 (expect: 5)
+score after update: 9999 (expect: 9999)
+count after update (no change = 5): 5
+deleted 'level': 1
+count after delete: 4
+has 'level' now: 0
+get_int on string key: 0 (expect 0)
+
+filling 50 entries to trigger resize...
+done. count: 5
+count after clear: 0
+has 'naam' after clear: 0
+map freed.
+
+Processing: ./examples/23_xml.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+--- DOM: basic ---
+root tag    : library
+child count : 2
+book[0] tag : book
+book[0] id  : 1
+book[0] lang: ur
+missing     : 
+
+--- DOM: text ---
+title  : Aag ka Darya
+author : Qurratulain Hyder
+year   : 1959
+book[1] title: Midnight Children
+
+--- DOM: find ---
+find book: id=1
+find_all: 2 books
+  [0] id=1 title=Aag ka Darya
+  [1] id=2 title=Midnight Children
+
+--- DOM: attrs ---
+book[0] has 2 attrs
+  id = 1
+  lang = ur
+
+--- DOM: node types ---
+doc is_element : 1
+doc is_text    : 0
+title is_element: 1
+text  is_text   : 1
+text  content   : Aag ka Darya
+
+--- DOM: walk ---
+<library>
+  <book> id=1 lang=ur
+    <title>
+    <author>
+    <year>
+  <book> id=2 lang=en
+    <title>
+    <author>
+    <year>
+
+--- DOM: stringify ---
+<book id="1" lang="ur"><title>Aag ka Darya</title><author>Qurratulain Hyder</author><year>1959</year></book>
+--- DOM: self-closing ---
+debug enabled : 1
+timeout value : 30
+debug children: 0
+
+--- DOM: comments ---
+lang    : ks
+text    : Wuchh nashim baad gaash
+meaning : See, then speak
+
+--- DOM: entities ---
+text      : 5 < 10 & done
+stringify : <msg>5 &lt; 10 &amp; done</msg>
+
+--- SAX ---
+  open:  data
+  open:  item key=a
+  text:  alpha
+  close: item
+  open:  item key=b
+  text:  beta
+  close: item
+  open:  empty x=1
+  close: empty
+  close: data
+sax result: 0
+
+--- DOM: errors ---
+empty src   : 0
+unclosed    : 736928448
+partial tag : unclosed
+
+Done.
+
+Processing: ./examples/24_json.vel
+Compiler output:
+tests/test.asm:209: error: symbol `json__dict_from_json' not defined
+tests/test.asm:214: error: symbol `json__dict_print' not defined
+tests/test.asm:227: error: symbol `json__dict_new' not defined
+tests/test.asm:238: error: symbol `json__dict_set' not defined
+tests/test.asm:249: error: symbol `json__dict_set' not defined
+tests/test.asm:260: error: symbol `json__dict_set' not defined
+tests/test.asm:271: error: symbol `json__dict_set' not defined
+tests/test.asm:1052: error: symbol `json__dict_to_json' not defined
+tests/test.asm:1078: error: symbol `json__dict_get' not defined
+tests/test.asm:1091: error: symbol `json__dict_get' not defined
+tests/test.asm:1104: error: symbol `json__dict_get' not defined
+tests/test.asm:1117: error: symbol `json__dict_has' not defined
+tests/test.asm:1134: error: symbol `json__dict_del' not defined
+tests/test.asm:1139: error: symbol `json__dict_print' not defined
+tests/test.asm:1150: error: symbol `json__dict_from_json' not defined
+tests/test.asm:1155: error: symbol `json__dict_print' not defined
+tests/test.asm:1163: error: symbol `json__dict_get' not defined
+tests/test.asm:1183: error: symbol `json__dict_set' not defined
+tests/test.asm:1191: error: symbol `json__dict_get' not defined
+tests/test.asm:1981: error: symbol `json__dict_to_json' not defined
+
+[1;31merror[0m: NASM failed.
+  Install: sudo apt install nasm  OR  choco install nasm
+
+
+Processing: ./examples/25_http.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+Velocity HTTP server on :8080
+Try: curl http://localhost:8080/
+
+
+Processing: ./examples/26_html.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+=== HTML parser test ===
+
+--- DOM tree ---
+          <html>
+        <head>
+          <title>
+            text: "Salam"
+        <body id="main">
+          <h1 class="title">
+            text: "Salam Duniya!"
+          <p>
+            text: "This is "
+            <b>
+              text: "Velocity"
+            text: "."
+          <ul>
+            <li>
+              text: "item 1"
+            <li>
+              text: "item 2"
+          <!-- ... -->
+          <img>
+
+--- queries ---
+body id: main
+body children: 5
+h1 class: title
+h1 text: Salam Duniya! (13 bytes)
+title: Salam
+img src: logo.png
+img alt: logo
+li count: 2
+  li[0]: item 1
+  li[1]: item 2
+find_by_id('main'): <body>
+
+=== done ===
+
+Processing: ./examples/27_toml.vel
+Compiler output:
+[velocity] [OK]  tests/test
+
+Binary output:
+usage: toml_parser <file.toml>
+

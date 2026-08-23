@@ -157,7 +157,14 @@ static void compile(CompilerOptions *opts) {
             if (pre_toks[pi+1].type != TOK_IDENTIFIER) continue;
             module_manager_load_module(&mgr, pre_toks[pi+1].value, src);
         }
-        /* Second pass: preload saabit constants from each .vel module */
+        /* Second pass: preload saabit constants from each .vel module,
+         * recursing into transitive imports so e.g. main -> parser -> lexer
+         * constants all become visible before the main parse. */
+        char visited[MAX_IMPORTS][MAX_PATH_LEN];
+        int visited_count = 0;
+        char worklist[MAX_IMPORTS][MAX_PATH_LEN];
+        int wl_count = 0;
+
         for (int pi = 0; pi < pre_ntok - 1; pi++) {
             if (pre_toks[pi].type != TOK_ANAW) continue;
             if (pre_toks[pi+1].type != TOK_IDENTIFIER) continue;
@@ -165,9 +172,45 @@ static void compile(CompilerOptions *opts) {
             char *mod_path = module_manager_find_module(&mgr, mod);
             if (!mod_path) continue;
             const char *ext = strrchr(mod_path, '.');
-            if (ext && strcmp(ext, ".vel") == 0)
-                parser_preload_module_consts(mod_path);
+            if (ext && strcmp(ext, ".vel") == 0 && wl_count < MAX_IMPORTS)
+                vl_strncpy(worklist[wl_count++], mod_path, MAX_PATH_LEN);
             free(mod_path);
+        }
+
+        while (wl_count > 0) {
+            char cur[MAX_PATH_LEN];
+            vl_strncpy(cur, worklist[--wl_count], MAX_PATH_LEN);
+
+            bool already = false;
+            for (int vi = 0; vi < visited_count; vi++) {
+                if (strcmp(visited[vi], cur) == 0) { already = true; break; }
+            }
+            if (already) continue;
+            if (visited_count < MAX_IMPORTS)
+                vl_strncpy(visited[visited_count++], cur, MAX_PATH_LEN);
+
+            parser_preload_module_consts(cur);
+
+            /* scan cur for its own anaw imports and enqueue them */
+            char *sub_src = read_file(cur);
+            if (!sub_src) continue;
+            Lexer sub_lex; lexer_init(&sub_lex, sub_src);
+            Token *sub_toks = (Token*)malloc(sizeof(Token) * MAX_TOKENS);
+            if (!sub_toks) { free(sub_src); continue; }
+            int sub_ntok = lexer_tokenize(&sub_lex, sub_toks, MAX_TOKENS);
+            for (int si = 0; si < sub_ntok - 1; si++) {
+                if (sub_toks[si].type != TOK_ANAW) continue;
+                if (sub_toks[si+1].type != TOK_IDENTIFIER) continue;
+                module_manager_load_module(&mgr, sub_toks[si+1].value, cur);
+                char *sub_path = module_manager_find_module(&mgr, sub_toks[si+1].value);
+                if (!sub_path) continue;
+                const char *sub_ext = strrchr(sub_path, '.');
+                if (sub_ext && strcmp(sub_ext, ".vel") == 0 && wl_count < MAX_IMPORTS)
+                    vl_strncpy(worklist[wl_count++], sub_path, MAX_PATH_LEN);
+                free(sub_path);
+            }
+            free(sub_toks);
+            free(sub_src);
         }
         free(pre_toks);
     }

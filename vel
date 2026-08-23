@@ -1,6 +1,0 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-# Compatibility wrapper: older docs/tests invoke `./vel`, but the compiler binary
-# is `velc` in this tree.
-exec "$(dirname "$0")/velc" "$@"

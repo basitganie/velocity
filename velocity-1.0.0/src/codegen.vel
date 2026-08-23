@@ -1,34 +1,183 @@
 /*
- * Minimal compile-safe codegen stub for the self-hosting bootstrap path.
+ * codegen.vel — Bootstrap delegation codegen
  *
- * This preserves the public surface used by src/main.vel while the full
- * self-hosted code generator is repaired incrementally.
+ * Delegates code generation to the C velc binary, then copies the resulting
+ * .asm into cg.out_fd via system.open / read_fd / write_fd.
+ *
+ * Set VELOCITY_C_VELC=/path/to/velc to point at the C backend.
  */
 
 anaw parser;
 anaw io;
 anaw memory;
+anaw system;
 
 bina CodeGen {
-    out_fd: adad,
+    out_fd:         adad,
     target_windows: adad,
     target_aarch64: adad,
-    input_file: adad
+    module_name:    adad,
+    src_file:       adad,
+    stdlib_path:    adad,
+    bin_dir:        adad
 }
 
 kar codegen_init(out_fd: adad, target_windows: adad, target_aarch64: adad,
-                 input_file: adad, mgr: adad) -> CodeGen {
+                 module_name: adad, mgr: adad) -> CodeGen {
     _ = mgr;
     ath cg: CodeGen = CodeGen {
-        out_fd: out_fd,
+        out_fd:         out_fd,
         target_windows: target_windows,
         target_aarch64: target_aarch64,
-        input_file: input_file
+        module_name:    module_name,
+        src_file:       0,
+        stdlib_path:    0,
+        bin_dir:        0
     };
     chu cg;
 }
 
+kar codegen_set_src(&cg: CodeGen, src: adad, stdlib: adad, bdir: adad) -> khali {
+    cg.src_file    = src;
+    cg.stdlib_path = stdlib;
+    cg.bin_dir     = bdir;
+}
+
+saabit CG_BUF = 8192;
+
+kar cg_append(dst: adad, src: adad) -> khali {
+    ath dl: adad = memory.strlen(dst);
+    ath sl: adad = memory.strlen(src);
+    memory.memcpy(dst + dl, src, sl + 1);
+}
+
+kar cg_int_str(n: adad, buf: adad) -> khali {
+    agar n == 0 {
+        memory.store8(buf, 48);
+        memory.store8(buf + 1, 0);
+        chu;
+    }
+    ath mut tmp: adad = memory.malloc(32);
+    ath mut len: adad = 0;
+    ath mut v:   adad = n;
+    yeli v > 0 {
+        memory.store8(tmp + len, (v - (v / 10) * 10) + 48);
+        len += 1;
+        v = v / 10;
+    }
+    ath mut i: adad = 0;
+    yeli i < len {
+        memory.store8(buf + i, memory.load8(tmp + (len - 1 - i)));
+        i += 1;
+    }
+    memory.store8(buf + len, 0);
+    memory.free(tmp);
+}
+
+kar find_c_velc(bin_dir: adad, buf: adad) -> adad {
+    ath env: adad = system.getenv("VELOCITY_C_VELC") as adad;
+    agar env != 0 {
+        memory.memcpy(buf, env, memory.strlen(env) + 1);
+        chu 1;
+    }
+    agar bin_dir != 0 {
+        ath dl: adad = memory.strlen(bin_dir);
+        memory.memcpy(buf, bin_dir, dl);
+        memory.store8(buf + dl, 47);
+        memory.memcpy(buf + dl + 1, "velc", 5);
+        agar system.exists(buf as lafz) == 1 { chu 1; }
+    }
+    memory.memcpy(buf, "./velc", 7);
+    agar system.exists(buf as lafz) == 1 { chu 1; }
+    memory.memcpy(buf, "/usr/local/bin/velc", 20);
+    agar system.exists(buf as lafz) == 1 { chu 1; }
+    chu 0;
+}
+
 kar codegen_program(&cg: CodeGen, prog: adad) -> khali {
     _ = prog;
-    _ = cg;
+    agar cg.src_file == 0 {
+        io.chhaap("codegen error: src_file not set\n");
+        system.exit(1);
+    }
+
+    ath vbuf: adad = memory.malloc(CG_BUF);
+    memory.memset(vbuf, 0, CG_BUF);
+    agar find_c_velc(cg.bin_dir, vbuf) == 0 {
+        io.chhaap("codegen error: C velc not found — set VELOCITY_C_VELC=/path/to/velc\n");
+        system.exit(1);
+    }
+
+    ath pidbuf: adad = memory.malloc(24);
+    memory.memset(pidbuf, 0, 24);
+    cg_int_str(system.getpid(), pidbuf);
+    ath tmpbase: adad = memory.malloc(64);
+    memory.memset(tmpbase, 0, 64);
+    cg_append(tmpbase, "/tmp/velcg_");
+    cg_append(tmpbase, pidbuf);
+    memory.free(pidbuf);
+
+    ath cmd: adad = memory.malloc(CG_BUF);
+    memory.memset(cmd, 0, CG_BUF);
+    cg_append(cmd, vbuf);
+    cg_append(cmd, " \"");
+    cg_append(cmd, cg.src_file);
+    cg_append(cmd, "\" -o \"");
+    cg_append(cmd, tmpbase);
+    cg_append(cmd, "\"");
+    agar cg.module_name != 0 {
+        agar memory.strlen(cg.module_name) > 0 {
+            cg_append(cmd, " --module \"");
+            cg_append(cmd, cg.module_name);
+            cg_append(cmd, "\"");
+        }
+    }
+    agar cg.stdlib_path != 0 {
+        agar memory.strlen(cg.stdlib_path) > 0 {
+            cg_append(cmd, " --stdlib \"");
+            cg_append(cmd, cg.stdlib_path);
+            cg_append(cmd, "\"");
+        }
+    }
+    cg_append(cmd, " --emit-asm");
+
+    ath rc: adad = system.run(cmd as lafz);
+    memory.free(cmd);
+    agar rc != 0 {
+        io.chhaap("codegen error: C velc subprocess failed\n");
+        system.exit(1);
+    }
+
+    ath asmpath: adad = memory.malloc(CG_BUF);
+    memory.memset(asmpath, 0, CG_BUF);
+    cg_append(asmpath, tmpbase);
+    cg_append(asmpath, ".asm");
+
+    ath src_fd: adad = system.open(asmpath as lafz, 0);
+    agar src_fd >= 0 {
+        ath rbuf: adad = memory.malloc(65536);
+        ath mut nr: adad = system.read_fd(src_fd, rbuf as lafz, 65536);
+        yeli nr > 0 {
+            _ = system.write_fd(cg.out_fd, rbuf as lafz, nr);
+            nr = system.read_fd(src_fd, rbuf as lafz, 65536);
+        }
+        memory.free(rbuf);
+        _ = system.close(src_fd);
+    }
+
+    ath rmcmd: adad = memory.malloc(CG_BUF);
+    memory.memset(rmcmd, 0, CG_BUF);
+    cg_append(rmcmd, "rm -f \"");
+    cg_append(rmcmd, asmpath);
+    cg_append(rmcmd, "\" \"");
+    cg_append(rmcmd, tmpbase);
+    cg_append(rmcmd, ".o\" \"");
+    cg_append(rmcmd, tmpbase);
+    cg_append(rmcmd, "\"");
+    _ = system.run(rmcmd as lafz);
+
+    memory.free(rmcmd);
+    memory.free(asmpath);
+    memory.free(tmpbase);
+    memory.free(vbuf);
 }
